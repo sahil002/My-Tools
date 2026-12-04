@@ -13,7 +13,7 @@ const publicContent = JSON.parse(fs.readFileSync(publicContentPath, 'utf8')) as 
 
 const normalizeRouteSegment = (value: unknown): string => String(value ?? '')
   .normalize('NFKD')
-  .replace(/[\\u0300-\\u036f]/g, '')
+  .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .trim()
   .replace(/&/g, 'and')
