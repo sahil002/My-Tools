@@ -12,6 +12,7 @@ import { getPublicMergedGuidesSync, syncGuidesFromSupabase, GUIDES_UPDATED_EVENT
 import { getSiteUrl } from '../data/siteConfig';
 import { DynamicIcon } from '../components/DynamicIcon';
 import { getCategoryTheme } from '../utils/categoryColors';
+import { getCategoryToolCount } from '../utils/categoryTools';
 import { Search, ChevronRight, X, Wrench } from 'lucide-react';
 
 interface CategoryViewProps {
@@ -219,10 +220,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {subcategories.map((sub) => {
-              const count = tools.filter((tool) => {
-                const saved = normalizeSearchText(tool.category);
-                return saved === normalizeSearchText(sub.slug) || saved === normalizeSearchText(sub.id) || saved === normalizeSearchText(sub.name);
-              }).length;
+              const count = getCategoryToolCount(tools, sub);
               return (
                 <Link key={sub.id} href={`/category/${sub.slug}`}
                   className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 hover:border-[#C4B5FD] hover:bg-[#FCFAFF] transition-all">
