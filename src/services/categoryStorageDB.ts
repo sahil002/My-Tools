@@ -55,8 +55,13 @@ export async function syncCategoriesFromSupabase(includeHidden = false): Promise
     }
 
     const cached = getAllCategoriesFromStorage();
+    const buildTime = getBuildTimePublicCategories();
     const cachedBySlug = new Map(cached.map((category) => [String(category.slug || '').toLowerCase(), category]));
-    const categories: CategoryInfo[] = payload.categories
+    const sourceRows = payload.categories.length > 0 ? payload.categories : (cached.length > 0 ? cached : buildTime);
+    if (sourceRows.length === 0 && buildTime.length > 0) {
+      return { success: false, count: 0, error: 'Empty category response; retained build-time categories.' };
+    }
+    const categories: CategoryInfo[] = sourceRows
       .filter((row: any) => row && typeof row.slug === 'string' && typeof row.name === 'string')
       .map((row: any) => {
         const slug = String(row.slug).trim().toLowerCase();
@@ -108,9 +113,11 @@ export function getAllCategoriesFromStorage(): CategoryInfo[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      // Initialize with empty array so user can add fresh categories from dashboard
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-      return [];
+      // Seed the browser cache from the server-rendered public manifest. This
+      // prevents a first-visit empty cache from making categories disappear.
+      const publicCategories = getBuildTimePublicCategories();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(publicCategories));
+      return publicCategories;
     }
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
