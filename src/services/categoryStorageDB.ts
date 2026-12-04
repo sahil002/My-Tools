@@ -57,7 +57,15 @@ export async function syncCategoriesFromSupabase(includeHidden = false): Promise
     const cached = getAllCategoriesFromStorage();
     const buildTime = getBuildTimePublicCategories();
     const cachedBySlug = new Map(cached.map((category) => [String(category.slug || '').toLowerCase(), category]));
-    const sourceRows = payload.categories.length > 0 ? payload.categories : (cached.length > 0 ? cached : buildTime);
+    const remoteRows = Array.isArray(payload.categories) ? payload.categories : [];
+    const mergedRows = new Map<string, any>();
+    for (const row of [...buildTime, ...cached, ...remoteRows]) {
+      const slug = String(row?.slug || '').trim().toLowerCase();
+      if (slug) mergedRows.set(slug, row);
+    }
+    const sourceRows = remoteRows.length > 0
+      ? Array.from(mergedRows.values()).filter((row) => row.is_visible !== false)
+      : (cached.length > 0 ? cached : buildTime);
     if (sourceRows.length === 0 && buildTime.length > 0) {
       return { success: false, count: 0, error: 'Empty category response; retained build-time categories.' };
     }
