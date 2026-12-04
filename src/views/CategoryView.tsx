@@ -77,8 +77,8 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
       .trim();
 
   const categoryScope = (() => {
-    const included = new Map<string, typeof category>();
-    const add = (item: typeof category) => {
+    const included = new Map<string, NonNullable<typeof category>>();
+    const add = (item: NonNullable<typeof category>) => {
       if (!item || included.has(item.id)) return;
       included.set(item.id, item);
       categories.filter((child) => child.parentCategoryId === item.id).forEach(add);
