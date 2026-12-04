@@ -126,13 +126,13 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
     '@type': 'CollectionPage',
     name: category.seoTitle,
     description: category.seoDescription,
-    url: `${getSiteUrl()}/${category.slug}`,
+    url: `${getSiteUrl()}/category/${category.slug}`,
   };
 
   const breadcrumbItems = [
     { label: 'Explore Tools', path: '/tools' },
-    ...(parentCategory ? [{ label: parentCategory.name, path: `/${parentCategory.slug}` }] : []),
-    { label: category.name, path: `/${category.slug}` },
+    ...(parentCategory ? [{ label: parentCategory.name, path: `/category/${parentCategory.slug}` }] : []),
+    { label: category.name, path: `/category/${category.slug}` },
   ];
 
   return (
@@ -140,7 +140,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
       <SEOHelmet
         title={category.seoTitle}
         description={category.seoDescription}
-        canonicalPath={`/${category.slug}`}
+        canonicalPath={`/category/${category.slug}`}
         breadcrumbs={breadcrumbItems}
         schema={schema}
       />
@@ -224,7 +224,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
                 return saved === normalizeSearchText(sub.slug) || saved === normalizeSearchText(sub.id) || saved === normalizeSearchText(sub.name);
               }).length;
               return (
-                <Link key={sub.id} href={`/${sub.slug}`}
+                <Link key={sub.id} href={`/category/${sub.slug}`}
                   className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 hover:border-[#C4B5FD] hover:bg-[#FCFAFF] transition-all">
                   <span className="w-10 h-10 shrink-0 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] flex items-center justify-center group-hover:bg-[#7C3AED] group-hover:text-white transition-colors">
                     <DynamicIcon name={sub.iconName || 'Grid2X2'} className="w-5 h-5" />
@@ -338,7 +338,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
           {otherCategories.map((cat) => (
             <Link
               key={cat.id}
-              href={`/${cat.slug}`}
+              href={`/category/${cat.slug}`}
               className="p-3 bg-[#FAF9FE] border border-[#EDE9FE] rounded-xl hover:border-[#7C3AED] hover:bg-white transition-colors group text-left"
             >
               <div className="text-xs font-heading font-semibold text-[#1E1035] group-hover:text-[#7C3AED] transition-colors flex items-center justify-between">
