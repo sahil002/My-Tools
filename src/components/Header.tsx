@@ -16,6 +16,7 @@ import {
 import { useCategories } from '../data/categories';
 import { DynamicIcon } from './DynamicIcon';
 import { useMergedTools } from '../services/toolRegistryService';
+import { getCategoryToolCount } from '../utils/categoryTools';
 import {
   getUserFavorites,
   getFavoritedTools,
@@ -184,8 +185,8 @@ export function Header() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[380px] overflow-y-auto pr-1">
                       {categories.filter((cat) => !cat.parentCategoryId).map((cat) => {
                         const childCategories = categories.filter((child) => child.parentCategoryId === cat.id);
-                        const catTools = tools.filter((t) => t.category === cat.slug || t.category === cat.id).slice(0, 3);
-                        const catToolCount = tools.filter((t) => t.category === cat.slug || t.category === cat.id).length;
+                        const catTools = tools.filter((t) => t.category === cat.slug || t.category === cat.id || t.category === cat.name).slice(0, 3);
+                        const catToolCount = getCategoryToolCount(tools, cat);
 
                         return (
                           <div
@@ -195,7 +196,7 @@ export function Header() {
                             <div>
                               {/* Category Header */}
                               <Link
-                                href={`/${cat.slug}`}
+                                href={`/category/${cat.slug}`}
                                 onClick={closeAll}
                                 className="flex items-center justify-between gap-2 mb-2 focus:outline-hidden"
                               >
@@ -240,7 +241,7 @@ export function Header() {
                                   <p className="text-[10px] font-bold uppercase tracking-wide text-[#9D95B3] mb-1.5">Subjects</p>
                                   <div className="flex flex-wrap gap-1.5">
                                     {childCategories.map((child) => (
-                                      <Link key={child.id} href={`/${child.slug}`} onClick={closeAll}
+                                      <Link key={child.id} href={`/category/${child.slug}`} onClick={closeAll}
                                         className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-[#FAF9FE] border border-[#EDE9FE] text-[#6D6582] hover:text-[#7C3AED] hover:border-[#DDD6FE] hover:bg-[#F5F3FF]">
                                         {child.name}
                                       </Link>
