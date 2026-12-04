@@ -51,7 +51,7 @@ export function CategoriesDirectoryView() {
             Find the right tool, faster.
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#6D6582]">
-            Explore our main categories and their subject areas. Choose a topic to discover its dedicated tools and resources.
+            Explore our main categories and their subject areas. Choose a topic to discover its dedicated tools and resources. Each category brings related utilities together so you can compare options, understand what a tool does, and open the relevant workspace without searching through unrelated tools.
           </p>
           <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 max-w-xl">
             <div className="rounded-xl border border-[#EDE9FE] bg-[#FAF9FE] p-3">

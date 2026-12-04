@@ -4,10 +4,24 @@ import { CategoryInfo } from '../types';
 
 const STORAGE_KEY = 'onlinetools_categories_custom_v1';
 
+function getCategoryDescription(row: any): string {
+  const existing = String(row?.description || '').trim();
+  if (existing) return existing;
+
+  const slug = String(row?.slug || '').trim().toLowerCase();
+  const name = String(row?.name || 'online tools').trim();
+  const defaults: Record<string, string> = {
+    education: 'Explore educational tools and step-by-step learning resources. Use the Math Problem Solver to work through supported questions and understand the method behind each answer.',
+    'finance-business': 'Explore practical finance and business tools for calculations, planning, and everyday money decisions. Review the assumptions and results before making financial decisions.',
+    'image-tools': 'Compress, resize, and convert JPG, PNG, and WebP images with browser-based tools. Your images are processed on your device.',
+  };
+  return defaults[slug] || `Browse ${name.toLowerCase()} tools and practical online resources. Choose a tool to view its features, instructions, and useful examples.`;
+}
+
 export function getBuildTimePublicCategories(): CategoryInfo[] {
   return PUBLIC_CATEGORIES.filter((row: any) => row && row.slug && row.name && row.is_visible !== false).map((row: any) => ({
     id: String(row.id || row.slug), name: String(row.name), slug: String(row.slug),
-    description: String(row.description || ''), iconName: String(row.icon || row.icon_name || 'Grid2X2'),
+    description: getCategoryDescription(row), iconName: String(row.icon || row.icon_name || 'Grid2X2'),
     parentCategoryId: row.parent_category_id ? String(row.parent_category_id) : null,
     isVisible: row.is_visible !== false, seoTitle: String(row.seo_title || row.name),
     seoDescription: String(row.seo_description || row.description || `Explore free ${String(row.name)} tools and calculators from PRBSolver. Browse practical online utilities with clear explanations and instant results.`), toolCount: Number(row.tool_count || 0),
@@ -84,7 +98,7 @@ export function getAllCategoriesFromStorage(): CategoryInfo[] {
   if (typeof window === 'undefined') {
     return PUBLIC_CATEGORIES.filter((row: any) => row && row.slug && row.name && row.is_visible !== false).map((row: any) => ({
       id: String(row.id || row.slug), name: String(row.name), slug: String(row.slug),
-      description: String(row.description || ''), iconName: String(row.icon || row.icon_name || 'Grid2X2'),
+      description: getCategoryDescription(row), iconName: String(row.icon || row.icon_name || 'Grid2X2'),
       parentCategoryId: row.parent_category_id ? String(row.parent_category_id) : null,
       isVisible: row.is_visible !== false, seoTitle: String(row.seo_title || row.name),
       seoDescription: String(row.seo_description || row.description || ''), toolCount: Number(row.tool_count || 0),

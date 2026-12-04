@@ -49,6 +49,45 @@ try {
     const headPattern = /<title\b[^>]*>[\s\S]*?<\/title>|<(?:meta|link)\b[^>]*data-prb-head="true"[^>]*>|<script\b[^>]*data-prb-head="true"[^>]*>[\s\S]*?<\/script>/g;
     const headTags = [...markup.matchAll(headPattern)].map((match) => match[0].replace(/\sdata-prb-head="true"/, ''));
     const bodyMarkup = markup.replace(headPattern, '');
+    // Every route in this list is intentionally public and indexable. Catch
+    // route/data regressions here instead of shipping a prerendered 404/noindex
+    // document that Google can discover but can never index.
+    const robotsTag = headTags.find((tag) => /<meta\\b[^>]*name=["']robots["']/i.test(tag));
+    if (!robotsTag || /\\bnoindex\\b/i.test(robotsTag)) {
+      throw new Error(`Public route ${route} rendered without index,follow robots metadata: ${robotsTag || 'robots tag missing'}`);
+    }
+
+    const canonicalTag = headTags.find((tag) => /<link\\b[^>]*rel=["']canonical["']/i.test(tag));
+    const expectedCanonical = `https://www.prbsolver.com${route === '/' ? '' : route}`;
+    if (!canonicalTag || !canonicalTag.includes(expectedCanonical)) {
+      throw new Error(`Public route ${route} has a missing or incorrect canonical URL.`);
+    }
+
+    const categoryRoute = (publicContent.categories || []).find((row) => `/${row.slug}` === route && row.is_visible !== false);
+    if (categoryRoute && (bodyMarkup.includes('Category Not Found') || !bodyMarkup.includes('<h1'))) {
+      throw new Error(`Published category ${route} did not render its public category content.`);
+    }
+
+    if (route === '/categories') {
+      const visibleMainCategories = (publicContent.categories || []).filter((row) => row?.slug && row.is_visible !== false && !row.parent_category_id);
+      if (visibleMainCategories.length === 0 || !bodyMarkup.includes('<h1')) {
+        throw new Error('The /categories directory has no visible main categories or no H1 in server-rendered HTML.');
+      }
+      for (const category of visibleMainCategories) {
+        if (!bodyMarkup.includes(`href="/${category.slug}"`)) {
+          throw new Error(`The /categories directory is missing an internal link for published category ${category.slug}.`);
+        }
+      }
+    }
+
+    if (route.split('/').filter(Boolean).length === 2 && !route.startsWith('/guides/')) {
+      const [, toolSlug] = route.split('/');
+      const publishedTool = (publicContent.tools || []).find((row) => String(row?.slug || '').toLowerCase() === toolSlug && row.is_active !== false);
+      if (publishedTool && (bodyMarkup.includes('Tool Not Found') || !bodyMarkup.includes('<h1'))) {
+        throw new Error(`Published tool ${route} did not render its public tool content.`);
+      }
+    }
+
 
     if (!bodyMarkup.includes('id="main-content"') && route !== '/guides/compound-interest-calculator-formula-and-examples') {
       // Some pages intentionally render without the shared main wrapper (e.g. legal or auth shells).
