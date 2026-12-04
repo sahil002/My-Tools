@@ -7,6 +7,7 @@ import { useCategories } from '../data/categories';
 import { useMergedTools } from '../services/toolRegistryService';
 import { Search, Layers, ArrowRight } from 'lucide-react';
 import { getSiteUrl } from '../data/siteConfig';
+import { getCategoryToolCount } from '../utils/categoryTools';
 
 export function CategoriesDirectoryView() {
   const categories = useCategories();
@@ -115,7 +116,7 @@ export function CategoriesDirectoryView() {
                 {children.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pl-0 sm:pl-4 sm:border-l-2 sm:border-[#EDE9FE]">
                     {children.map((child) => {
-                      const count = tools.filter((tool) => [child.id, child.slug, child.name].some((value) => String(tool.category || '').toLowerCase() === String(value).toLowerCase())).length;
+                      const count = getCategoryToolCount(tools, child);
                       return (
                         <Link key={child.id} href={`/${child.slug}`} className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 transition hover:border-[#C4B5FD] hover:bg-[#FCFAFF]">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] group-hover:bg-[#7C3AED] group-hover:text-white transition-colors">
