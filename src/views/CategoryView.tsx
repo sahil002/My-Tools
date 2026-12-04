@@ -45,7 +45,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
         <SEOHelmet
           title="Category Not Found | PRBSolver"
           description="The requested category could not be found. Browse available PRBSolver tools."
-          canonicalPath={typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/categories'}
+          canonicalPath={typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/category'}
           noindex={true}
         />
         <h1 className="text-2xl font-heading font-bold text-[#1E1035]">Category Not Found</h1>
@@ -76,8 +76,19 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
 
+  const categoryScope = (() => {
+    const included = new Map<string, typeof category>();
+    const add = (item: typeof category) => {
+      if (!item || included.has(item.id)) return;
+      included.set(item.id, item);
+      categories.filter((child) => child.parentCategoryId === item.id).forEach(add);
+    };
+    add(category);
+    return Array.from(included.values());
+  })();
+
   const categoryKeys = new Set(
-    [category.id, category.slug, category.name]
+    categoryScope.flatMap((item) => [item.id, item.slug, item.name])
       .map(normalizeSearchText)
       .filter(Boolean)
   );
@@ -220,7 +231,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {subcategories.map((sub) => {
-              const count = getCategoryToolCount(tools, sub);
+              const count = getCategoryToolCount(tools, sub, categories);
               return (
                 <Link key={sub.id} href={`/category/${sub.slug}`}
                   className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 hover:border-[#C4B5FD] hover:bg-[#FCFAFF] transition-all">
