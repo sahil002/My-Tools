@@ -75,7 +75,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
               {subcategories.slice(0, 4).map((sub) => (
                 <Link
                   key={sub.id}
-                  href={`/${sub.slug}`}
+                  href={`/category/${sub.slug}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#EDE9FE] bg-[#FAF9FE] px-2 py-1 text-[10px] font-semibold text-[#6D6582] hover:border-[#7C3AED] hover:bg-[#F5F3FF] hover:text-[#7C3AED] transition-colors"
                 >
                   {sub.name}
