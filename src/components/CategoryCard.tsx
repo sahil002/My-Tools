@@ -5,6 +5,7 @@ import { ArrowRight, Layers } from 'lucide-react';
 import { getCategoryTheme } from '../utils/categoryColors';
 import { useMergedTools } from '../services/toolRegistryService';
 import { useCategories } from '../data/categories';
+import { getCategoryToolCount } from '../utils/categoryTools';
 
 interface CategoryCardProps {
   category: CategoryInfo;
@@ -17,23 +18,8 @@ export function CategoryCard({ category }: CategoryCardProps) {
   const subcategories = categories.filter((item) => item.parentCategoryId === category.id);
   const theme = getCategoryTheme(category.id || category.slug);
 
-  // Dynamically calculate accurate tool count for this category from merged tools
-  const matchingToolsCount = tools.filter((t) => {
-    if (!t) return false;
-    const toolCat = (t.category || '').toLowerCase().trim();
-    const catId = (category.id || '').toLowerCase().trim();
-    const catSlug = (category.slug || '').toLowerCase().trim();
-    const catName = (category.name || '').toLowerCase().trim();
-    return (
-      toolCat === catId ||
-      toolCat === catSlug ||
-      toolCat === catName ||
-      toolCat.replace(/-/g, ' ') === catName ||
-      toolCat === catSlug.replace(/-/g, ' ')
-    );
-  }).length;
-
-  const displayCount = matchingToolsCount > 0 ? matchingToolsCount : (category.toolCount || 0);
+  // Count active tools in this category and all of its nested subjects.
+  const displayCount = getCategoryToolCount(tools, category, categories);
 
   return (
     <div
