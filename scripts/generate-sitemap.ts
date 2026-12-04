@@ -59,7 +59,7 @@ async function getPublishedDatabaseRoutes(): Promise<DynamicRoute[]> {
     for (const category of categoriesResult.data ?? []) {
       const slug = validSegment(category.slug);
       if (!slug || slug === 'admin' || slug === 'api') continue;
-      routes.push({ path: `/${slug}`, lastmod: cleanDate(category.updated_at), priority: '0.8', changefreq: 'weekly' });
+      routes.push({ path: `/category/${slug}`, lastmod: cleanDate(category.updated_at), priority: '0.8', changefreq: 'weekly' });
       for (const key of [category.id, category.slug, category.name]) {
         const normalizedKey = String(key ?? '').trim().toLowerCase();
         if (normalizedKey) categorySlugByKey.set(normalizedKey, slug);
