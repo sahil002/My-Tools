@@ -166,7 +166,7 @@ export function Footer() {
               {CATEGORIES.map((cat) => (
                 <li key={cat.id}>
                   <Link
-                    href={`/${cat.slug}`}
+                    href={`/category/${cat.slug}`}
                     className="text-[#6D6582] hover:text-[#7C3AED] transition-colors font-medium block"
                   >
                     {cat.name}
