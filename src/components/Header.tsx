@@ -497,7 +497,7 @@ export function Header() {
               {categories.filter((cat) => !cat.parentCategoryId).map((cat) => (
                 <div key={cat.id} className="min-w-0">
                   <Link
-                    href={`/${cat.slug}`}
+                    href={`/category/${cat.slug}`}
                     onClick={closeAll}
                     className="p-2.5 text-xs font-semibold rounded-xl bg-[#FAF9FE] border border-[#EDE9FE] text-[#1E1035] hover:text-[#7C3AED] hover:border-[#DDD6FE] transition-colors flex items-center gap-2"
                   >
