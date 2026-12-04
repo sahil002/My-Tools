@@ -58,7 +58,8 @@ try {
     }
 
     const canonicalTag = markup.match(/<link\b(?=[^>]*\brel=["']canonical["'])([^>]*)>/i)?.[0] || '';
-    const expectedCanonical = `https://www.prbsolver.com${route === '/' ? '' : route}`;
+    const canonicalRoute = route === '/categories' ? '/category' : route;
+    const expectedCanonical = `https://www.prbsolver.com${canonicalRoute === '/' ? '' : canonicalRoute}`;
     if (!canonicalTag || !canonicalTag.includes(expectedCanonical)) {
       throw new Error(`Public route ${route} has a missing or incorrect canonical URL.`);
     }
