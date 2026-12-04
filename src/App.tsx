@@ -131,6 +131,13 @@ function AppContent() {
       return <CategoriesDirectoryView />;
     }
 
+    // Individual category pages use the canonical /category/<slug> route.
+    if (firstSegment === 'category' && segments.length === 2) {
+      const categorySlug = decodeURIComponent(segments[1]);
+      const matched = categories.find((category) => category.slug === categorySlug || category.id === categorySlug);
+      if (matched) return <CategoryView categorySlug={categorySlug} />;
+    }
+
     // 3. Tools Directory
     if (firstSegment === 'tools' && segments.length === 1) {
       return <ToolsDirectoryView />;
