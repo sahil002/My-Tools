@@ -12,7 +12,7 @@ if (!fs.existsSync(publicContentPath)) throw new Error('Published Supabase conte
 const publicContent = JSON.parse(fs.readFileSync(publicContentPath, 'utf8')) as { categories: any[]; tools: any[]; guides: any[] };
 
 const dynamicRoutes = [
-  ...(publicContent.categories || []).filter((row) => row?.slug && row.is_visible !== false).map((row) => `/${row.slug}`),
+  ...(publicContent.categories || []).filter((row) => row?.slug && row.is_visible !== false).map((row) => `/category/${row.slug}`),
   ...(publicContent.tools || []).filter((row) => row?.slug && row.is_active !== false).map((row) => {
     const category = (publicContent.categories || []).find((item) => item.id === row.category || item.slug === row.category || item.name === row.category);
     return category?.slug ? `/${category.slug}/${row.slug}` : `/${row.slug}`;
@@ -63,7 +63,7 @@ try {
       throw new Error(`Public route ${route} has a missing or incorrect canonical URL.`);
     }
 
-    const categoryRoute = (publicContent.categories || []).find((row) => `/${row.slug}` === route && row.is_visible !== false);
+    const categoryRoute = (publicContent.categories || []).find((row) => `/category/${row.slug}` === route && row.is_visible !== false);
     if (categoryRoute && (bodyMarkup.includes('Category Not Found') || !bodyMarkup.includes('<h1'))) {
       throw new Error(`Published category ${route} did not render its public category content.`);
     }
@@ -74,7 +74,7 @@ try {
         throw new Error('The /categories directory has no visible main categories or no H1 in server-rendered HTML.');
       }
       for (const category of visibleMainCategories) {
-        if (!bodyMarkup.includes(`href="/${category.slug}"`)) {
+        if (!bodyMarkup.includes(`href="/category/${category.slug}"`)) {
           throw new Error(`The /categories directory is missing an internal link for published category ${category.slug}.`);
         }
       }
