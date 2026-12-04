@@ -160,7 +160,7 @@ export function Header() {
                       </span>
                     </div>
                     <Link
-                      href="/categories"
+                      href="/category"
                       onClick={closeAll}
                       className="text-xs font-heading font-bold text-[#7C3AED] hover:text-[#6D28D9] flex items-center gap-1 hover:underline"
                     >
