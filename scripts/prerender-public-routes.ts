@@ -52,12 +52,12 @@ try {
     // Every route in this list is intentionally public and indexable. Catch
     // route/data regressions here instead of shipping a prerendered 404/noindex
     // document that Google can discover but can never index.
-    const robotsTag = headTags.find((tag) => /<meta\\b[^>]*name=["']robots["']/i.test(tag));
-    if (!robotsTag || /\\bnoindex\\b/i.test(robotsTag)) {
+    const robotsTag = headTags.find((tag) => /<meta\b[^>]*name=["']robots["']/i.test(tag));
+    if (!robotsTag || /\bnoindex\b/i.test(robotsTag)) {
       throw new Error(`Public route ${route} rendered without index,follow robots metadata: ${robotsTag || 'robots tag missing'}`);
     }
 
-    const canonicalTag = headTags.find((tag) => /<link\\b[^>]*rel=["']canonical["']/i.test(tag));
+    const canonicalTag = headTags.find((tag) => /<link\b[^>]*rel=["']canonical["']/i.test(tag));
     const expectedCanonical = `https://www.prbsolver.com${route === '/' ? '' : route}`;
     if (!canonicalTag || !canonicalTag.includes(expectedCanonical)) {
       throw new Error(`Public route ${route} has a missing or incorrect canonical URL.`);
