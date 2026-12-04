@@ -128,34 +128,41 @@ export async function getToolsWithSupabaseFallback(): Promise<ToolItem[]> {
       if (!error && publicData) data = publicData;
     }
 
-    if (!data || data.length === 0) return TOOLS;
-    const toolMap = new Map(TOOLS.map((tool) => [tool.slug, tool]));
-    return data.map((row) => {
-      const existing = toolMap.get(row.slug);
+    // Keep the built-in catalogue as the baseline. Supabase may contain only
+    // uploaded/managed records on some environments; replacing the whole list
+    // with that partial response caused category tools to vanish after refresh.
+    const toolMap = new Map<string, ToolItem>(TOOLS.map((tool) => [tool.slug.toLowerCase(), tool]));
+    for (const row of data || []) {
+      const slug = String(row?.slug || '').trim().toLowerCase();
+      if (!slug) continue;
+      const existing = toolMap.get(slug);
       if (existing) {
-        return {
+        toolMap.set(slug, {
           ...existing,
+          id: String(row.id || existing.id),
           name: row.name || existing.name,
           popular: Boolean(row.is_featured),
           featured: Boolean(row.is_featured),
           description: row.description || existing.description,
-          status: (row.is_active ? 'active' : 'inactive') as 'active' | 'coming-soon' | 'inactive',
+          status: (row.is_active === false ? 'inactive' : 'active') as 'active' | 'coming-soon' | 'inactive',
           category: (row.category || existing.category) as any,
-          keywords: row.tags?.length ? row.tags : existing.keywords,
-        };
+          keywords: Array.isArray(row.tags) && row.tags.length ? row.tags : existing.keywords,
+        });
+      } else {
+        toolMap.set(slug, {
+          id: String(row.id || slug), slug, name: row.name || slug,
+          category: (row.category || 'tools') as any,
+          description: row.description || '', iconName: row.icon || 'Wrench',
+          featured: Boolean(row.is_featured), popular: Boolean(row.is_featured),
+          keywords: row.tags || [],
+          status: (row.is_active === false ? 'inactive' : 'active') as 'active' | 'coming-soon' | 'inactive',
+          relatedTools: [], relatedGuides: [],
+          howToUse: ['Enter inputs to calculate results.'],
+          conceptExplanation: row.long_description || row.description || '',
+        });
       }
-      return {
-        id: row.slug, slug: row.slug, name: row.name,
-        category: (row.category || 'calculators') as any,
-        description: row.description, iconName: row.icon || 'Wrench',
-        featured: Boolean(row.is_featured), popular: Boolean(row.is_featured),
-        keywords: row.tags || [],
-        status: (row.is_active ? 'active' : 'inactive') as 'active' | 'coming-soon' | 'inactive',
-        relatedTools: [], relatedGuides: [],
-        howToUse: ['Enter inputs to calculate results.'],
-        conceptExplanation: row.description,
-      };
-    });
+    }
+    return Array.from(toolMap.values());
   } catch {
     return TOOLS;
   }
