@@ -157,10 +157,21 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       .eq('slug', slug).eq('is_custom', true).eq('is_active', true).maybeSingle();
     if (error) return send(res, 503, { success: false, error: 'Tools unavailable.' }, 'public, max-age=30, s-maxage=30');
     if (!data) return send(res, 404, { success: false, error: 'Tool not found.' }, 'public, max-age=30, s-maxage=30');
-    const storageUrl = data.storage_path
-      ? db.storage.from('custom-tools').getPublicUrl(data.storage_path).data.publicUrl
-      : null;
-    return send(res, 200, { success: true, tool: { ...data, storage_url: storageUrl } }, 'public, max-age=30, s-maxage=30');
+    // The custom-tools bucket may be private in production. getPublicUrl()
+    // only constructs a URL and does not grant read access, which made uploaded
+    // calculators fail in the public iframe. Issue a short-lived read URL instead.
+    let storageUrl: string | null = null;
+    if (data.storage_path) {
+      const { data: signedObject, error: signedUrlError } = await db.storage
+        .from('custom-tools')
+        .createSignedUrl(data.storage_path, 60 * 60);
+      if (signedUrlError || !signedObject?.signedUrl) {
+        console.error('[PublicTool] Could not create storage read URL:', signedUrlError);
+        return send(res, 503, { success: false, error: 'Tool file is temporarily unavailable.' }, 'no-store');
+      }
+      storageUrl = signedObject.signedUrl;
+    }
+    return send(res, 200, { success: true, tool: { ...data, storage_url: storageUrl } }, 'no-store');
   }
 
   // Public comments: reads only approved entries; new submissions are pending moderation.
