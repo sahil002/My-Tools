@@ -5,6 +5,7 @@ import { ArrowRight, Layers } from 'lucide-react';
 import { getCategoryTheme } from '../utils/categoryColors';
 import { useMergedTools } from '../services/toolRegistryService';
 import { useCategories } from '../data/categories';
+import { getCategoryToolCount } from '../utils/categoryTools';
 
 interface CategoryCardProps {
   category: CategoryInfo;
@@ -17,23 +18,8 @@ export function CategoryCard({ category }: CategoryCardProps) {
   const subcategories = categories.filter((item) => item.parentCategoryId === category.id);
   const theme = getCategoryTheme(category.id || category.slug);
 
-  // Dynamically calculate accurate tool count for this category from merged tools
-  const matchingToolsCount = tools.filter((t) => {
-    if (!t) return false;
-    const toolCat = (t.category || '').toLowerCase().trim();
-    const catId = (category.id || '').toLowerCase().trim();
-    const catSlug = (category.slug || '').toLowerCase().trim();
-    const catName = (category.name || '').toLowerCase().trim();
-    return (
-      toolCat === catId ||
-      toolCat === catSlug ||
-      toolCat === catName ||
-      toolCat.replace(/-/g, ' ') === catName ||
-      toolCat === catSlug.replace(/-/g, ' ')
-    );
-  }).length;
-
-  const displayCount = matchingToolsCount > 0 ? matchingToolsCount : (category.toolCount || 0);
+  // Count active tools in this category and all of its nested subjects.
+  const displayCount = getCategoryToolCount(tools, category, categories);
 
   return (
     <div
@@ -75,7 +61,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
               {subcategories.slice(0, 4).map((sub) => (
                 <Link
                   key={sub.id}
-                  href={`/${sub.slug}`}
+                  href={`/category/${sub.slug}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#EDE9FE] bg-[#FAF9FE] px-2 py-1 text-[10px] font-semibold text-[#6D6582] hover:border-[#7C3AED] hover:bg-[#F5F3FF] hover:text-[#7C3AED] transition-colors"
                 >
                   {sub.name}

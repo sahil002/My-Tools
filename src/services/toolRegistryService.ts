@@ -19,7 +19,7 @@ export async function getMergedToolsList(): Promise<ToolItem[]> {
     ]);
 
     // Use supabaseTools as base if available, else static TOOLS
-    const baseTools = supabaseTools && supabaseTools.length > 0 ? supabaseTools : TOOLS;
+    const baseTools = supabaseTools && supabaseTools.length > 0 ? supabaseTools : getSynchronousToolsList();
 
     // Apply status overrides to base tools
     const updatedBase: ToolItem[] = baseTools.map((t) => {
@@ -65,7 +65,7 @@ export async function getMergedToolsList(): Promise<ToolItem[]> {
     return Array.from(toolMap.values());
   } catch (err) {
     console.warn('[ToolRegistry] Failed to fetch merged tools, falling back to static list:', err);
-    return TOOLS;
+    return getSynchronousToolsList();
   }
 }
 

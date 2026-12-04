@@ -162,7 +162,16 @@ export function ToolView({ toolSlug }: ToolViewProps) {
 
     const loadHtml = async () => {
       try {
-        const response = await fetch(url, { method: 'GET', mode: 'cors', cache: 'no-store' });
+        // Prefer the same-origin server proxy. This avoids browser CORS failures
+        // against private Supabase Storage buckets while keeping the uploaded HTML
+        // and all tool code out of the public frontend bundle.
+        const proxyUrl = `/api/secure?route=public-tools&slug=${encodeURIComponent(toolSlug)}&html=1`;
+        let response = await fetch(proxyUrl, { method: 'GET', credentials: 'same-origin', cache: 'no-store' });
+        if (!response.ok) {
+          // Backward-compatible fallback for deployments where the proxy route
+          // has not been deployed yet or the object is publicly readable.
+          response = await fetch(url, { method: 'GET', mode: 'cors', cache: 'no-store' });
+        }
         if (!response.ok) throw new Error(`Unable to load uploaded tool HTML (${response.status}).`);
         const html = await response.text();
         if (!html.trim().toLowerCase().startsWith('<!doctype html') && !html.trim().toLowerCase().startsWith('<html')) {

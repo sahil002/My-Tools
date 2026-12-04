@@ -7,6 +7,7 @@ import { useCategories } from '../data/categories';
 import { useMergedTools } from '../services/toolRegistryService';
 import { Search, Layers, ArrowRight } from 'lucide-react';
 import { getSiteUrl } from '../data/siteConfig';
+import { getCategoryToolCount } from '../utils/categoryTools';
 
 export function CategoriesDirectoryView() {
   const categories = useCategories();
@@ -27,7 +28,7 @@ export function CategoriesDirectoryView() {
     '@type': 'CollectionPage',
     name: 'All Tool Categories | PRB Solver',
     description: 'Explore all PRB Solver categories and subject areas, from calculators and text tools to advanced math and science tools.',
-    url: `${getSiteUrl().replace(/\/+$/, '')}/categories`,
+    url: `${getSiteUrl().replace(/\/+$/, '')}/category`,
   };
 
   return (
@@ -35,11 +36,11 @@ export function CategoriesDirectoryView() {
       <SEOHelmet
         title="All Tool Categories – Browse Tools by Topic | PRB Solver"
         description="Explore PRB Solver categories and subject areas. Find calculators, converters, education tools, math solvers, statistics, physics, chemistry, and more."
-        canonicalPath="/categories"
-        breadcrumbs={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/categories' }]}
+        canonicalPath="/category"
+        breadcrumbs={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/category' }]}
         schema={schema}
       />
-      <Breadcrumbs items={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/categories' }]} />
+      <Breadcrumbs items={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/category' }]} />
 
       <section className="relative overflow-hidden rounded-3xl border border-[#EDE9FE] bg-white p-5 sm:p-8">
         <div className="absolute right-0 top-0 h-36 w-36 rounded-full bg-[#F5F3FF] blur-3xl pointer-events-none" />
@@ -51,7 +52,7 @@ export function CategoriesDirectoryView() {
             Find the right tool, faster.
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#6D6582]">
-            Explore our main categories and their subject areas. Choose a topic to discover its dedicated tools and resources.
+            Explore our main categories and their subject areas. Choose a topic to discover its dedicated tools and resources. Each category brings related utilities together so you can compare options, understand what a tool does, and open the relevant workspace without searching through unrelated tools.
           </p>
           <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 max-w-xl">
             <div className="rounded-xl border border-[#EDE9FE] bg-[#FAF9FE] p-3">
@@ -107,7 +108,7 @@ export function CategoriesDirectoryView() {
                       <p className="text-xs sm:text-sm text-[#6D6582] line-clamp-2">{main.description}</p>
                     </div>
                   </div>
-                  <Link href={`/${main.slug}`} className="inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm font-semibold text-[#7C3AED] hover:text-[#6D28D9]">
+                  <Link href={`/category/${main.slug}`} className="inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm font-semibold text-[#7C3AED] hover:text-[#6D28D9]">
                     View <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -115,9 +116,9 @@ export function CategoriesDirectoryView() {
                 {children.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pl-0 sm:pl-4 sm:border-l-2 sm:border-[#EDE9FE]">
                     {children.map((child) => {
-                      const count = tools.filter((tool) => [child.id, child.slug, child.name].some((value) => String(tool.category || '').toLowerCase() === String(value).toLowerCase())).length;
+                      const count = getCategoryToolCount(tools, child);
                       return (
-                        <Link key={child.id} href={`/${child.slug}`} className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 transition hover:border-[#C4B5FD] hover:bg-[#FCFAFF]">
+                        <Link key={child.id} href={`/category/${child.slug}`} className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 transition hover:border-[#C4B5FD] hover:bg-[#FCFAFF]">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] group-hover:bg-[#7C3AED] group-hover:text-white transition-colors">
                             <DynamicIcon name={child.iconName || 'Grid2X2'} className="h-5 w-5" />
                           </span>

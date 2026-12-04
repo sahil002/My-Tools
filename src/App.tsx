@@ -127,8 +127,15 @@ function AppContent() {
     const firstSegment = segments[0];
 
     // 2. Categories Directory
-    if (firstSegment === 'categories' && segments.length === 1) {
+    if ((firstSegment === 'category' || firstSegment === 'categories') && segments.length === 1) {
       return <CategoriesDirectoryView />;
+    }
+
+    // Individual category pages use the canonical /category/<slug> route.
+    if (firstSegment === 'category' && segments.length === 2) {
+      const categorySlug = decodeURIComponent(segments[1]);
+      const matched = categories.find((category) => category.slug === categorySlug || category.id === categorySlug);
+      if (matched) return <CategoryView categorySlug={categorySlug} />;
     }
 
     // 3. Tools Directory

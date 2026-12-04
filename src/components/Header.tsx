@@ -16,6 +16,7 @@ import {
 import { useCategories } from '../data/categories';
 import { DynamicIcon } from './DynamicIcon';
 import { useMergedTools } from '../services/toolRegistryService';
+import { getCategoryToolCount } from '../utils/categoryTools';
 import {
   getUserFavorites,
   getFavoritedTools,
@@ -159,7 +160,7 @@ export function Header() {
                       </span>
                     </div>
                     <Link
-                      href="/categories"
+                      href="/category"
                       onClick={closeAll}
                       className="text-xs font-heading font-bold text-[#7C3AED] hover:text-[#6D28D9] flex items-center gap-1 hover:underline"
                     >
@@ -184,8 +185,8 @@ export function Header() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 max-h-[380px] overflow-y-auto pr-1">
                       {categories.filter((cat) => !cat.parentCategoryId).map((cat) => {
                         const childCategories = categories.filter((child) => child.parentCategoryId === cat.id);
-                        const catTools = tools.filter((t) => t.category === cat.slug || t.category === cat.id).slice(0, 3);
-                        const catToolCount = tools.filter((t) => t.category === cat.slug || t.category === cat.id).length;
+                        const catTools = tools.filter((t) => t.category === cat.slug || t.category === cat.id || t.category === cat.name).slice(0, 3);
+                        const catToolCount = getCategoryToolCount(tools, cat, categories);
 
                         return (
                           <div
@@ -195,7 +196,7 @@ export function Header() {
                             <div>
                               {/* Category Header */}
                               <Link
-                                href={`/${cat.slug}`}
+                                href={`/category/${cat.slug}`}
                                 onClick={closeAll}
                                 className="flex items-center justify-between gap-2 mb-2 focus:outline-hidden"
                               >
@@ -240,7 +241,7 @@ export function Header() {
                                   <p className="text-[10px] font-bold uppercase tracking-wide text-[#9D95B3] mb-1.5">Subjects</p>
                                   <div className="flex flex-wrap gap-1.5">
                                     {childCategories.map((child) => (
-                                      <Link key={child.id} href={`/${child.slug}`} onClick={closeAll}
+                                      <Link key={child.id} href={`/category/${child.slug}`} onClick={closeAll}
                                         className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-[#FAF9FE] border border-[#EDE9FE] text-[#6D6582] hover:text-[#7C3AED] hover:border-[#DDD6FE] hover:bg-[#F5F3FF]">
                                         {child.name}
                                       </Link>
@@ -252,7 +253,7 @@ export function Header() {
 
                             {/* Category Footer Link */}
                             <Link
-                              href={`/${cat.slug}`}
+                              href={`/category/${cat.slug}`}
                               onClick={closeAll}
                               className="mt-2.5 pt-2 border-t border-[#EDE9FE] text-xs font-heading font-bold text-[#7C3AED] hover:text-[#6D28D9] flex items-center justify-between group/foot"
                             >
@@ -496,7 +497,7 @@ export function Header() {
               {categories.filter((cat) => !cat.parentCategoryId).map((cat) => (
                 <div key={cat.id} className="min-w-0">
                   <Link
-                    href={`/${cat.slug}`}
+                    href={`/category/${cat.slug}`}
                     onClick={closeAll}
                     className="p-2.5 text-xs font-semibold rounded-xl bg-[#FAF9FE] border border-[#EDE9FE] text-[#1E1035] hover:text-[#7C3AED] hover:border-[#DDD6FE] transition-colors flex items-center gap-2"
                   >
@@ -508,7 +509,7 @@ export function Header() {
                   {categories.filter((child) => child.parentCategoryId === cat.id).length > 0 && (
                     <div className="ml-3 mt-1 pl-2 border-l border-[#DDD6FE] space-y-1">
                       {categories.filter((child) => child.parentCategoryId === cat.id).map((child) => (
-                        <Link key={child.id} href={`/${child.slug}`} onClick={closeAll}
+                        <Link key={child.id} href={`/category/${child.slug}`} onClick={closeAll}
                           className="block px-2 py-1.5 text-[11px] rounded-lg text-[#6D6582] hover:text-[#7C3AED] hover:bg-[#F5F3FF]">
                           ↳ {child.name}
                         </Link>

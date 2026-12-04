@@ -12,6 +12,7 @@ import { getPublicMergedGuidesSync, syncGuidesFromSupabase, GUIDES_UPDATED_EVENT
 import { getSiteUrl } from '../data/siteConfig';
 import { DynamicIcon } from '../components/DynamicIcon';
 import { getCategoryTheme } from '../utils/categoryColors';
+import { getCategoryToolCount } from '../utils/categoryTools';
 import { Search, ChevronRight, X, Wrench } from 'lucide-react';
 
 interface CategoryViewProps {
@@ -44,7 +45,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
         <SEOHelmet
           title="Category Not Found | PRBSolver"
           description="The requested category could not be found. Browse available PRBSolver tools."
-          canonicalPath={typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/categories'}
+          canonicalPath={typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/category'}
           noindex={true}
         />
         <h1 className="text-2xl font-heading font-bold text-[#1E1035]">Category Not Found</h1>
@@ -70,13 +71,24 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
   const normalizeSearchText = (value: unknown) =>
     String(value ?? '')
       .normalize('NFKD')
-      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/\p{M}/gu, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
 
+  const categoryScope = (() => {
+    const included = new Map<string, NonNullable<typeof category>>();
+    const add = (item: NonNullable<typeof category>) => {
+      if (!item || included.has(item.id)) return;
+      included.set(item.id, item);
+      categories.filter((child) => child.parentCategoryId === item.id).forEach(add);
+    };
+    add(category);
+    return Array.from(included.values());
+  })();
+
   const categoryKeys = new Set(
-    [category.id, category.slug, category.name]
+    categoryScope.flatMap((item) => [item.id, item.slug, item.name])
       .map(normalizeSearchText)
       .filter(Boolean)
   );
@@ -126,13 +138,13 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
     '@type': 'CollectionPage',
     name: category.seoTitle,
     description: category.seoDescription,
-    url: `${getSiteUrl()}/${category.slug}`,
+    url: `${getSiteUrl()}/category/${category.slug}`,
   };
 
   const breadcrumbItems = [
     { label: 'Explore Tools', path: '/tools' },
-    ...(parentCategory ? [{ label: parentCategory.name, path: `/${parentCategory.slug}` }] : []),
-    { label: category.name, path: `/${category.slug}` },
+    ...(parentCategory ? [{ label: parentCategory.name, path: `/category/${parentCategory.slug}` }] : []),
+    { label: category.name, path: `/category/${category.slug}` },
   ];
 
   return (
@@ -140,7 +152,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
       <SEOHelmet
         title={category.seoTitle}
         description={category.seoDescription}
-        canonicalPath={`/${category.slug}`}
+        canonicalPath={`/category/${category.slug}`}
         breadcrumbs={breadcrumbItems}
         schema={schema}
       />
@@ -219,12 +231,9 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {subcategories.map((sub) => {
-              const count = tools.filter((tool) => {
-                const saved = normalizeSearchText(tool.category);
-                return saved === normalizeSearchText(sub.slug) || saved === normalizeSearchText(sub.id) || saved === normalizeSearchText(sub.name);
-              }).length;
+              const count = getCategoryToolCount(tools, sub, categories);
               return (
-                <Link key={sub.id} href={`/${sub.slug}`}
+                <Link key={sub.id} href={`/category/${sub.slug}`}
                   className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 hover:border-[#C4B5FD] hover:bg-[#FCFAFF] transition-all">
                   <span className="w-10 h-10 shrink-0 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] flex items-center justify-center group-hover:bg-[#7C3AED] group-hover:text-white transition-colors">
                     <DynamicIcon name={sub.iconName || 'Grid2X2'} className="w-5 h-5" />
@@ -338,7 +347,7 @@ export function CategoryView({ categorySlug }: CategoryViewProps) {
           {otherCategories.map((cat) => (
             <Link
               key={cat.id}
-              href={`/${cat.slug}`}
+              href={`/category/${cat.slug}`}
               className="p-3 bg-[#FAF9FE] border border-[#EDE9FE] rounded-xl hover:border-[#7C3AED] hover:bg-white transition-colors group text-left"
             >
               <div className="text-xs font-heading font-semibold text-[#1E1035] group-hover:text-[#7C3AED] transition-colors flex items-center justify-between">

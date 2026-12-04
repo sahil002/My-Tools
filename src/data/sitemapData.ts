@@ -24,11 +24,11 @@ export function getAllSitemapRoutes(customBaseUrl?: string): SitemapRoute[] {
   const staticPages: { path: string; priority: string; changefreq: SitemapRoute['changefreq'] }[] = [
     { path: '/', priority: '1.0', changefreq: 'weekly' },
     { path: '/tools', priority: '0.9', changefreq: 'daily' },
-    { path: '/categories', priority: '0.9', changefreq: 'weekly' },
+    { path: '/category', priority: '0.9', changefreq: 'weekly' },
     { path: '/guides', priority: '0.9', changefreq: 'weekly' },
     // Keep the current compound-interest guide discoverable without Supabase data.
     { path: '/guides/compound-interest-calculator-formula-and-examples', priority: '0.7', changefreq: 'monthly' },
-    { path: '/finance-business', priority: '0.8', changefreq: 'weekly' },
+    
     { path: '/request-a-tool', priority: '0.7', changefreq: 'monthly' },
     { path: '/about', priority: '0.6', changefreq: 'monthly' },
     { path: '/contact', priority: '0.6', changefreq: 'monthly' },
@@ -39,8 +39,8 @@ export function getAllSitemapRoutes(customBaseUrl?: string): SitemapRoute[] {
   ];
 
   const categoryRoutes: SitemapRoute[] = CATEGORIES.map((c) => ({
-    path: `/${c.slug}`,
-    loc: `${baseUrl}/${c.slug}`,
+    path: `/category/${c.slug}`,
+    loc: `${baseUrl}/category/${c.slug}`,
     priority: '0.8',
     changefreq: 'weekly',
   }));
