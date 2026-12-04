@@ -21,7 +21,7 @@ const dynamicRoutes = [
 ];
 
 const routes = [
-  '/', '/tools', '/categories', '/guides',
+  '/', '/tools', '/category', '/categories', '/guides',
   '/guides/compound-interest-calculator-formula-and-examples',
   '/request-a-tool', '/about', '/contact', '/privacy-policy',
   '/terms', '/cookie-policy', '/sitemap',
@@ -68,7 +68,7 @@ try {
       throw new Error(`Published category ${route} did not render its public category content.`);
     }
 
-    if (route === '/categories') {
+    if (route === '/category' || route === '/categories') {
       const visibleMainCategories = (publicContent.categories || []).filter((row) => row?.slug && row.is_visible !== false && !row.parent_category_id);
       if (visibleMainCategories.length === 0 || !bodyMarkup.includes('<h1')) {
         throw new Error('The /categories directory has no visible main categories or no H1 in server-rendered HTML.');
