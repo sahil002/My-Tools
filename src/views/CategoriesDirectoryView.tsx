@@ -28,7 +28,7 @@ export function CategoriesDirectoryView() {
     '@type': 'CollectionPage',
     name: 'All Tool Categories | PRB Solver',
     description: 'Explore all PRB Solver categories and subject areas, from calculators and text tools to advanced math and science tools.',
-    url: `${getSiteUrl().replace(/\/+$/, '')}/categories`,
+    url: `${getSiteUrl().replace(/\/+$/, '')}/category`,
   };
 
   return (
@@ -36,8 +36,8 @@ export function CategoriesDirectoryView() {
       <SEOHelmet
         title="All Tool Categories – Browse Tools by Topic | PRB Solver"
         description="Explore PRB Solver categories and subject areas. Find calculators, converters, education tools, math solvers, statistics, physics, chemistry, and more."
-        canonicalPath="/categories"
-        breadcrumbs={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/categories' }]}
+        canonicalPath="/category"
+        breadcrumbs={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/category' }]}
         schema={schema}
       />
       <Breadcrumbs items={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/categories' }]} />
