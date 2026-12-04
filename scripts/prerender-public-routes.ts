@@ -11,12 +11,53 @@ const publicContentPath = path.join(root, 'src/generated/publicContent.json');
 if (!fs.existsSync(publicContentPath)) throw new Error('Published Supabase content manifest is missing.');
 const publicContent = JSON.parse(fs.readFileSync(publicContentPath, 'utf8')) as { categories: any[]; tools: any[]; guides: any[] };
 
+const normalizeRouteSegment = (value: unknown): string => String(value ?? '')
+  .normalize('NFKD')
+  .replace(/[\\u0300-\\u036f]/g, '')
+  .toLowerCase()
+  .trim()
+  .replace(/&/g, 'and')
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-|-$/g, '');
+
+const publishedTools = (publicContent.tools || []).filter((row) => row?.slug && row.is_active !== false);
+const publishedCategories = publicContent.categories || [];
+
+// Resolve category references in all formats used by the admin/database:
+// category UUID, slug, display name, or explicit category_slug/category_id.
+const resolveToolCategorySlug = (tool: any): string => {
+  const references = [
+    tool.category_slug, tool.categorySlug, tool.category_id, tool.categoryId,
+    tool.category, tool.category_name, tool.categoryName,
+  ].filter((value) => value !== undefined && value !== null && String(value).trim());
+
+  for (const reference of references) {
+    const raw = String(reference).trim().toLowerCase();
+    const normalized = normalizeRouteSegment(reference);
+    const category = publishedCategories.find((item) => {
+      const identifiers = [item.id, item.slug, item.name]
+        .filter((value) => value !== undefined && value !== null)
+        .map((value) => String(value).trim().toLowerCase());
+      return identifiers.includes(raw) || identifiers.some((value) => normalizeRouteSegment(value) === normalized);
+    });
+    if (category) return normalizeRouteSegment(category.slug || category.name);
+  }
+
+  // A readable category label may still be present even when its category
+  // record is absent from the generated manifest. Preserve its intended URL.
+  const readableReference = references.find((value) => !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(String(value)));
+  return normalizeRouteSegment(readableReference);
+};
+
+const toolRouteEntries = publishedTools.map((tool) => {
+  const slug = normalizeRouteSegment(tool.slug);
+  const categorySlug = resolveToolCategorySlug(tool);
+  return { slug, route: categorySlug ? `/${categorySlug}/${slug}` : `/${slug}` };
+});
+
 const dynamicRoutes = [
-  ...(publicContent.categories || []).filter((row) => row?.slug && row.is_visible !== false).map((row) => `/category/${row.slug}`),
-  ...(publicContent.tools || []).filter((row) => row?.slug && row.is_active !== false).map((row) => {
-    const category = (publicContent.categories || []).find((item) => item.id === row.category || item.slug === row.category || item.name === row.category);
-    return category?.slug ? `/${category.slug}/${row.slug}` : `/${row.slug}`;
-  }),
+  ...publishedCategories.filter((row) => row?.slug && row.is_visible !== false).map((row) => `/category/${row.slug}`),
+  ...toolRouteEntries.map((entry) => entry.route),
   ...(publicContent.guides || []).filter((row) => row?.slug && row.is_draft !== true && row.slug !== 'compound-interest-calculator-best-7-steps-to-grow-your-money-in-2026').map((row) => `/guides/${row.slug}`),
 ];
 
@@ -81,12 +122,9 @@ try {
       }
     }
 
-    if (route.split('/').filter(Boolean).length === 2 && !route.startsWith('/guides/')) {
-      const [, toolSlug] = route.split('/');
-      const publishedTool = (publicContent.tools || []).find((row) => String(row?.slug || '').toLowerCase() === toolSlug && row.is_active !== false);
-      if (publishedTool && (bodyMarkup.includes('Tool Not Found') || !bodyMarkup.includes('<h1'))) {
-        throw new Error(`Published tool ${route} did not render its public tool content.`);
-      }
+    const routeTool = toolRouteEntries.find((entry) => entry.route === route);
+    if (routeTool && (bodyMarkup.includes('Tool Not Found') || !bodyMarkup.includes('<h1'))) {
+      throw new Error(`Published tool ${route} (${routeTool.slug}) did not render its public tool content.`);
     }
 
 
