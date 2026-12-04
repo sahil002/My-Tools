@@ -157,6 +157,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       .eq('slug', slug).eq('is_custom', true).eq('is_active', true).maybeSingle();
     if (error) return send(res, 503, { success: false, error: 'Tools unavailable.' }, 'public, max-age=30, s-maxage=30');
     if (!data) return send(res, 404, { success: false, error: 'Tool not found.' }, 'public, max-age=30, s-maxage=30');
+    // Serve the HTML through this same-origin API as well as issuing a signed URL.
+    // Browser fetches to Supabase Storage can fail due to bucket CORS settings even
+    // when the signed URL is valid. The server uses its privileged client to read
+    // the object, avoiding that cross-origin dependency for the HTML document.
+    if (url.searchParams.get('html') === '1') {
+      if (!data.storage_path) return send(res, 404, { success: false, error: 'Tool HTML file is not configured.' });
+      const { data: htmlFile, error: downloadError } = await db.storage
+        .from('custom-tools')
+        .download(data.storage_path);
+      if (downloadError || !htmlFile) {
+        console.error('[PublicTool] Could not download tool HTML:', downloadError);
+        return send(res, 503, { success: false, error: 'Tool HTML file is temporarily unavailable.' });
+      }
+      const html = await htmlFile.text();
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.statusCode = 200;
+      res.end(html);
+      return;
+    }
+
     // The custom-tools bucket may be private in production. getPublicUrl()
     // only constructs a URL and does not grant read access, which made uploaded
     // calculators fail in the public iframe. Issue a short-lived read URL instead.
