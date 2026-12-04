@@ -40,7 +40,7 @@ export function CategoriesDirectoryView() {
         breadcrumbs={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/category' }]}
         schema={schema}
       />
-      <Breadcrumbs items={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/categories' }]} />
+      <Breadcrumbs items={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/category' }]} />
 
       <section className="relative overflow-hidden rounded-3xl border border-[#EDE9FE] bg-white p-5 sm:p-8">
         <div className="absolute right-0 top-0 h-36 w-36 rounded-full bg-[#F5F3FF] blur-3xl pointer-events-none" />
@@ -108,7 +108,7 @@ export function CategoriesDirectoryView() {
                       <p className="text-xs sm:text-sm text-[#6D6582] line-clamp-2">{main.description}</p>
                     </div>
                   </div>
-                  <Link href={`/${main.slug}`} className="inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm font-semibold text-[#7C3AED] hover:text-[#6D28D9]">
+                  <Link href={`/category/${main.slug}`} className="inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm font-semibold text-[#7C3AED] hover:text-[#6D28D9]">
                     View <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -118,7 +118,7 @@ export function CategoriesDirectoryView() {
                     {children.map((child) => {
                       const count = getCategoryToolCount(tools, child);
                       return (
-                        <Link key={child.id} href={`/${child.slug}`} className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 transition hover:border-[#C4B5FD] hover:bg-[#FCFAFF]">
+                        <Link key={child.id} href={`/category/${child.slug}`} className="group flex items-start gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 transition hover:border-[#C4B5FD] hover:bg-[#FCFAFF]">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] group-hover:bg-[#7C3AED] group-hover:text-white transition-colors">
                             <DynamicIcon name={child.iconName || 'Grid2X2'} className="h-5 w-5" />
                           </span>
