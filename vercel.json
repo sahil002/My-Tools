@@ -1,13 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "redirects": [
+  "rewrites": [
     {
       "source": "/guides/compound-interest-calculator-best-7-steps-to-grow-your-money-in-2026",
-      "destination": "/guides/compound-interest-calculator-formula-and-examples",
-      "permanent": true
-    }
-  ],
-  "rewrites": [
+      "destination": "/api/secure?route=gone-legacy-guide"
+    },
     {
       "source": "/sitemap.xml",
       "destination": "/api/secure?route=public-sitemap"

@@ -32,6 +32,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const route = routeFor(req);
   const url = new URL(req.url || '/', 'http://localhost');
 
+  // Permanently removed legacy guide URL: return a real 410 response, never redirect.
+  if (route === 'gone-legacy-guide') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'GET, HEAD');
+      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.statusCode = 405;
+      return res.end();
+    }
+    res.statusCode = 410;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.end(req.method === 'HEAD' ? undefined : 'Gone');
+  }
+
   // Runtime sitemap: reads published records at request time, so new publishes appear without a redeploy.
   if (route === 'public-sitemap') {
     if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return send(res, 405, { success: false, error: 'Method not allowed.' }); }
