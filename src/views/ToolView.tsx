@@ -119,7 +119,16 @@ export function ToolView({ toolSlug }: ToolViewProps) {
     ])
       .then(([custom, overrides]) => {
         if (!isMounted) return;
-        setCustomTool(custom);
+        // Keep the build-time prerendered record if the live metadata request
+        // temporarily returns null (for example, a transient API/network error).
+        // Otherwise a valid public tool can briefly become "Tool Not Found",
+        // which also switches its SEO robots metadata to noindex.
+        const prerenderedTool = getPrerenderCustomTool(toolSlug);
+        if (custom) {
+          setCustomTool(custom);
+        } else if (!prerenderedTool) {
+          setCustomTool(null);
+        }
         setStatusOverrides(overrides);
         setIsLoading(false);
       })
