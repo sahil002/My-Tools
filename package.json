@@ -12,7 +12,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "validate:modules": "tsx scripts/validate-tool-modules.ts",
-    "test:platform": "tsx scripts/test-tool-platform.ts"
+    "test:platform": "tsx scripts/test-tool-platform.ts",
+    "test:seo-auditor": "tsx scripts/test-seo-auditor.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

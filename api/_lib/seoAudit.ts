@@ -121,7 +121,9 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES): Promise<Safe
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS websites are supported.');
   if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.');
   if (!url.hostname || url.hostname.length > 253) throw new Error('Invalid hostname.');
+  const allowedOrigin = url.origin;
   for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
+    if (url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
     const address = await resolvePublicAddress(url.hostname);
     const response = await requestPinned(url, address);
     if ([301,302,303,307,308].includes(response.status)) {
@@ -147,8 +149,8 @@ function stripHtml(value: string): string {
     .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ').trim();
 }
-function attr(tag: string, name: string): string {
-  const match = tag.match(new RegExp('\\\\b' + name + '\\\\s*=\\\\s*(?:"([^"]*)"|\\\'([^\\\']*)\\\'|([^\\\\s>]+))', 'i'));
+export function attr(tag: string, name: string): string {
+  const match = tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
   return decodeEntities(match ? (match[1] ?? match[2] ?? match[3] ?? '') : '');
 }
 function metaContent(html: string, name: string): string {

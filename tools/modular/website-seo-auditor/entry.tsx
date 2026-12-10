@@ -149,6 +149,7 @@ export default function WebsiteSeoAuditorModule() {
     setResult(null);
     setProgress({ stage: 'validating', message: 'Preparing secure website check…', completedPages: 0, totalPages: 10 });
     setRunning(true);
+    let receivedResult: AuditResult | null = null;
     try {
       const response = await fetch(API, {
         method: 'POST',
@@ -174,12 +175,21 @@ export default function WebsiteSeoAuditorModule() {
           if (!line) continue;
           const eventData = JSON.parse(line.slice(6));
           if (eventData.type === 'progress') setProgress(eventData);
-          if (eventData.type === 'result') setResult(eventData.result as AuditResult);
+          if (eventData.type === 'result') {
+            receivedResult = eventData.result as AuditResult;
+            setResult(receivedResult);
+            setProgress({
+              stage: 'complete',
+              message: 'Audit complete.',
+              completedPages: receivedResult.summary.pagesCrawled,
+              totalPages: receivedResult.summary.pagesCrawled,
+            });
+          }
           if (eventData.type === 'error') throw new Error(eventData.error || 'Audit failed.');
         }
       }
-      if (!result && !buffer) {
-        // The result event updates React asynchronously; verify the stream emitted it.
+      if (!receivedResult) {
+        throw new Error('The audit connection ended before a report was returned. Please try again.');
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Audit failed. Please try again.');

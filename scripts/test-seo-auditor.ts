@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { attr } from '../api/_lib/seoAudit';
+
+assert.equal(attr('<meta name="description" content="A useful page">', 'name'), 'description');
+assert.equal(attr('<meta name="description" content="A useful page">', 'content'), 'A useful page');
+assert.equal(attr("<a href='/tools' title='Tools'>", 'href'), '/tools');
+assert.equal(attr('<img alt=logo src=/logo.svg>', 'alt'), 'logo');
+assert.equal(attr('<meta NAME="robots" CONTENT="noindex">', 'content'), 'noindex');
+assert.equal(attr('<meta name="robots">', 'content'), '');
+assert.equal(attr('<meta data-name="robots">', 'name'), '');
+
+console.log('SEO auditor HTML attribute parsing tests passed.');
