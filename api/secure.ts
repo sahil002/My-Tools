@@ -3,6 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
 import { getAuthenticatedAdminFromRequest, parseJsonBody, sendJson } from './_lib/adminAuthServer.js';
 import { getSupabaseServerClient } from './_lib/supabaseServer.js';
+import { PLATFORM_FEATURES, createDefaultPlatformFeatureSettings } from '../tools/platform/featureCatalog.js';
+import { normalizePlatformFeatureSettings } from '../tools/platform/featureSettings.js';
 
 function routeFor(req: IncomingMessage): string {
   return new URL(req.url || '/', 'http://localhost').searchParams.get('route') || '';
@@ -354,13 +356,80 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   // Everything below is administrator-only and uses the server-only Supabase key.
-  const adminRoutes = new Set(['admin-categories', 'admin-guides', 'admin-settings', 'admin-moderation', 'admin-tools-db']);
+  const adminRoutes = new Set(['admin-categories', 'admin-guides', 'admin-settings', 'admin-moderation', 'admin-tools-db', 'admin-features']);
   if (!adminRoutes.has(route)) return send(res, 404, { success: false, error: 'Unknown API route.' });
   if (!getAuthenticatedAdminFromRequest(req)) return send(res, 401, { success: false, error: 'Authentication required.' });
   const db = getSupabaseServerClient(true);
   if (!db) return send(res, 503, { success: false, error: 'Secure database configuration is missing.' });
 
   try {
+    if (route === 'admin-features') {
+      const settingsKey = 'tool_platform_features_v1';
+      const readSettings = async () => {
+        const { data, error } = await db.from('site_settings').select('value').eq('key', settingsKey).maybeSingle();
+        if (error) throw new Error('Unable to read feature settings.');
+        return normalizePlatformFeatureSettings(data?.value || createDefaultPlatformFeatureSettings());
+      };
+      if (req.method === 'GET') {
+        const settings = await readSettings();
+        return send(res, 200, { success: true, settings });
+      }
+      if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return send(res, 405, { success: false, error: 'Method not allowed.' }); }
+      const body = await parseJsonBody<{ action?: string; enabled?: boolean; featureKey?: string; email?: string; override?: 'allow' | 'deny' }>(req);
+      const settings = await readSettings();
+      const actor = getAuthenticatedAdminFromRequest(req)?.email || 'admin';
+      let actionLabel = '';
+      let target = '';
+      if (body?.action === 'global') {
+        if (typeof body.enabled !== 'boolean') return send(res, 400, { success: false, error: 'A valid global enabled value is required.' });
+        settings.globalEnabled = body.enabled;
+        actionLabel = body.enabled ? 'Enabled global modular features' : 'Disabled global modular features';
+      } else if (body?.action === 'feature') {
+        const feature = settings.features.find((item) => item.key === body.featureKey);
+        if (!feature || typeof body.enabled !== 'boolean') return send(res, 400, { success: false, error: 'A valid feature and enabled value are required.' });
+        feature.enabled = body.enabled;
+        // Paid features remain disabled unless an administrator explicitly enables them.
+        actionLabel = `${body.enabled ? 'Enabled' : 'Disabled'} ${feature.plan} feature`;
+        target = feature.key;
+      } else if (body?.action === 'override') {
+        const email = String(body.email || '').trim().toLowerCase();
+        const feature = settings.features.find((item) => item.key === body.featureKey);
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !feature || !['allow', 'deny'].includes(String(body.override))) {
+          return send(res, 400, { success: false, error: 'A valid account email, feature and override are required.' });
+        }
+        settings.userOverrides[email] = { ...(settings.userOverrides[email] || {}), [feature.key]: body.override! };
+        actionLabel = `Set user override: ${body.override}`;
+        target = `${email} · ${feature.key}`;
+      } else if (body?.action === 'remove-override') {
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !settings.features.some((item) => item.key === body.featureKey)) {
+          return send(res, 400, { success: false, error: 'A valid account email and feature are required.' });
+        }
+        if (settings.userOverrides[email]) {
+          delete settings.userOverrides[email][String(body.featureKey)];
+          if (!Object.keys(settings.userOverrides[email]).length) delete settings.userOverrides[email];
+        }
+        actionLabel = 'Removed user override';
+        target = `${email} · ${String(body.featureKey)}`;
+      } else {
+        return send(res, 400, { success: false, error: 'Unknown feature settings action.' });
+      }
+      settings.auditLog = [{
+        id: crypto.randomUUID(),
+        action: actionLabel,
+        actor,
+        target: target || undefined,
+        createdAt: new Date().toISOString(),
+      }, ...settings.auditLog].slice(0, 200);
+      const { error } = await db.from('site_settings').upsert({
+        key: settingsKey,
+        value: settings,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'key' });
+      if (error) return send(res, 500, { success: false, error: 'Unable to save feature settings.' });
+      return send(res, 200, { success: true, settings });
+    }
+
     if (route === 'admin-categories') {
       if (req.method === 'GET') {
         const { data, error } = await db.from('categories')
