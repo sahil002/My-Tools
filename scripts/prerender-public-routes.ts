@@ -10,6 +10,10 @@ if (!fs.existsSync(templatePath)) throw new Error('dist/index.html is missing. R
 const publicContentPath = path.join(root, 'src/generated/publicContent.json');
 if (!fs.existsSync(publicContentPath)) throw new Error('Published Supabase content manifest is missing.');
 const publicContent = JSON.parse(fs.readFileSync(publicContentPath, 'utf8')) as { categories: any[]; tools: any[]; guides: any[] };
+const hasSupabaseBuildContent = Boolean(
+  process.env.VITE_SUPABASE_URL?.trim() &&
+  (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.VITE_SUPABASE_ANON_KEY?.trim()),
+);
 
 const normalizeRouteSegment = (value: unknown): string => String(value ?? '')
   .normalize('NFKD')
@@ -112,12 +116,21 @@ try {
 
     if (route === '/category' || route === '/categories') {
       const visibleMainCategories = (publicContent.categories || []).filter((row) => row?.slug && row.is_visible !== false && !row.parent_category_id);
-      if (visibleMainCategories.length === 0 || !bodyMarkup.includes('<h1')) {
-        throw new Error('The /categories directory has no visible main categories or no H1 in server-rendered HTML.');
+      if (!bodyMarkup.includes('<h1')) {
+        throw new Error('The /categories directory has no H1 in server-rendered HTML.');
       }
-      for (const category of visibleMainCategories) {
-        if (!bodyMarkup.includes(`href="/category/${category.slug}"`)) {
-          throw new Error(`The /categories directory is missing an internal link for published category ${category.slug}.`);
+      // GitHub PR builds intentionally run without Supabase secrets and therefore
+      // use an empty CI-only manifest. Keep structural SSR checks active there,
+      // but validate published category records and links whenever real build
+      // content is configured (including every Vercel deployment).
+      if (hasSupabaseBuildContent && visibleMainCategories.length === 0) {
+        throw new Error('The /categories directory has no visible main categories.');
+      }
+      if (hasSupabaseBuildContent) {
+        for (const category of visibleMainCategories) {
+          if (!bodyMarkup.includes(`href="/category/${category.slug}"`)) {
+            throw new Error(`The /categories directory is missing an internal link for published category ${category.slug}.`);
+          }
         }
       }
     }
