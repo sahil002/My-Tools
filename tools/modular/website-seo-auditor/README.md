@@ -22,3 +22,24 @@ Status: development scaffold. This is a first-party code-built module, not a ZIP
 - Do not import private files from another tool module.
 - Shared platform imports must come only from `tools/platform` or documented shared website contracts.
 - Do not expose a public SEO landing page or add this route to the sitemap until product UX and SEO content are ready.
+
+## Implemented V1
+
+The first working audit flow is now connected:
+- Live progress stream while the server crawls up to 10 same-origin pages.
+- Per-page findings for titles, descriptions, canonical URLs, robots/noindex, headings, viewport, language, image alt text, text volume, HTTP status, and response time.
+- robots.txt and XML sitemap checks.
+- Best-effort Google PageSpeed Insights mobile Lighthouse score and lab signals.
+- Severity-ranked recommendations, page-by-page results, and a client-generated downloadable PDF.
+- Free quota of 5 audits per IP per day; page responses are capped at 10 MB each and 50 MB total.
+
+## Security and limits
+
+- The server resolves each requested hostname and pins the HTTP request to a validated public IP; private/reserved IP ranges and unsafe redirects are rejected.
+- The crawler stays on the submitted origin and has bounded redirects, per-page timeouts, page count, and byte budgets.
+- The endpoint checks the admin-managed feature configuration and persistent daily quota before crawling.
+- Do not treat Lighthouse lab metrics as field Core Web Vitals or a Google ranking prediction.
+
+## Not enabled in V1
+
+Audit history, scheduled monitoring, extended crawl, competitor comparison, white-label reports, customer billing, and customer sign-in are future paid-tier work. Paid switches default OFF. User overrides are stored against email addresses and are enforced only when the API receives a valid Supabase Auth bearer token; customer sign-in is not currently exposed by the website.
