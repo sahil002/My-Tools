@@ -11,7 +11,15 @@ const modules: RegisteredToolModule[] = [
       status: 'development',
       route: '/apps/website-seo-auditor',
       category: 'developer-tools',
-      featureKeys: [\n        'seo-auditor.basic-audit',\n        'seo-auditor.pdf-export',\n        'seo-auditor.page-limit-10',\n        'seo-auditor.audit-history',\n        'seo-auditor.scheduled-monitoring',\n        'seo-auditor.extended-crawl',\n        'seo-auditor.competitor-comparison',\n        'seo-auditor.white-label-reports',\n      ],
+      featureKeys: [
+        'seo-auditor.basic-audit',
+        'seo-auditor.pdf-export',
+        'seo-auditor.audit-history',
+        'seo-auditor.scheduled-monitoring',
+        'seo-auditor.extended-crawl',
+        'seo-auditor.competitor-comparison',
+        'seo-auditor.white-label-reports',
+      ],
       defaultVisibility: 'private',
     },
     load: () => import('../modular/website-seo-auditor/entry'),
@@ -22,7 +30,7 @@ export function validateModuleManifest(manifest: ToolModuleManifest): string[] {
   const errors: string[] = [];
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.id)) errors.push('Module id must be a lowercase URL-safe slug.');
   if (!manifest.name.trim()) errors.push('Module name is required.');
-  if (!/^\/[a-z0-9/-]+$/.test(manifest.route)) errors.push('Module route must be an absolute lowercase path.');
+  if (!/^\\/[a-z0-9/-]+$/.test(manifest.route)) errors.push('Module route must be an absolute lowercase path.');
   if (manifest.deliveryType !== 'modular') errors.push('A code-built module must use modular delivery.');
   if (new Set(manifest.featureKeys).size !== manifest.featureKeys.length) errors.push('Feature keys must be unique.');
   return errors;
