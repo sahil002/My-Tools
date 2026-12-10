@@ -30,7 +30,7 @@ export function validateModuleManifest(manifest: ToolModuleManifest): string[] {
   const errors: string[] = [];
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.id)) errors.push('Module id must be a lowercase URL-safe slug.');
   if (!manifest.name.trim()) errors.push('Module name is required.');
-  if (!/^\\/[a-z0-9/-]+$/.test(manifest.route)) errors.push('Module route must be an absolute lowercase path.');
+  if (!manifest.route.startsWith('/') || manifest.route !== manifest.route.toLowerCase() || manifest.route.includes(' ')) errors.push('Module route must be an absolute lowercase path.');
   if (manifest.deliveryType !== 'modular') errors.push('A code-built module must use modular delivery.');
   if (new Set(manifest.featureKeys).size !== manifest.featureKeys.length) errors.push('Feature keys must be unique.');
   return errors;
