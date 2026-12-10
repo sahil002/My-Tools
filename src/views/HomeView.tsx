@@ -363,70 +363,76 @@ export function HomeView() {
         </section>
 
         {/* 4. FEATURED SAAS */}
-        <section id="featured-saas-section" aria-labelledby="featured-saas-heading" className="space-y-4">
-          <div className="flex flex-col gap-2 border-b border-[#EDE9FE] pb-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-xs font-semibold text-[#7C3AED]">
-                <Sparkles className="h-3.5 w-3.5" /> Powerful web app
+        <section id="featured-saas-section" aria-labelledby="featured-saas-heading" className="relative overflow-hidden rounded-[28px] border border-[#DDD6FE] bg-white">
+          <div className="absolute inset-x-0 top-0 h-1 bg-[#7C3AED]" />
+          <div className="grid lg:grid-cols-[0.92fr_1.08fr]">
+            <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]">
+                  <Sparkles className="h-3.5 w-3.5" /> PRBSolver Products
+                </span>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-700">Free beta</span>
               </div>
-              <h2 id="featured-saas-heading" className="text-xl font-bold tracking-tight text-[#1E1035] sm:text-2xl">Explore our SaaS tools</h2>
-              <p className="mt-1 text-xs text-[#6D6582] sm:text-sm">More advanced workflows for website owners, creators, and professionals.</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8B849F]">More than a simple online tool</p>
+              <h2 id="featured-saas-heading" className="mt-2 max-w-xl text-2xl font-extrabold leading-tight tracking-tight text-[#1E1035] sm:text-3xl lg:text-[2.15rem]">
+                Website SEO &amp; Health Auditor
+              </h2>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-[#6D6582]">
+                Understand what is affecting your website's technical SEO. Review important pages, crawl signals, sitemap and robots.txt, and mobile performance — then turn findings into a prioritized action plan.
+              </p>
+              <div className="mt-6 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                {[
+                  'Technical SEO and indexability checks',
+                  'Page-by-page issue discovery',
+                  'Mobile PageSpeed insights',
+                  'Prioritized recommendations',
+                  'Downloadable PDF report',
+                  'Up to 10 pages per audit',
+                ].map((item) => (
+                  <div key={item} className="flex items-start gap-2 text-xs leading-5 text-[#4F4863]">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {item}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link href="/website-seo-auditor" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]">
+                  Explore the product <ArrowUpRight className="h-4 w-4" />
+                </Link>
+                <span className="text-xs text-[#8B849F]">No account required for the beta</span>
+              </div>
             </div>
-          </div>
-
-          <article className="overflow-hidden rounded-3xl border border-[#DDD6FE] bg-white">
-            <div className="grid lg:grid-cols-[1.15fr_0.85fr]">
-              <div className="p-6 sm:p-8">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold text-[#7C3AED]"><FileCheck className="h-3.5 w-3.5" /> SEO &amp; Website Health</span>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Free beta</span>
+            <div className="flex items-center border-t border-[#EDE9FE] bg-[#FAF9FE] p-4 sm:p-7 lg:border-l lg:border-t-0">
+              <div className="w-full overflow-hidden rounded-2xl border border-[#E5DDFB] bg-white shadow-[0_12px_35px_rgba(55,35,90,0.07)]">
+                <div className="flex items-center justify-between border-b border-[#EDE9FE] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F3FF] text-[#7C3AED]"><FileCheck className="h-4 w-4" /></span>
+                    <div><p className="text-xs font-bold text-[#1E1035]">Website audit report</p><p className="text-[10px] text-[#8B849F]">Example interface preview</p></div>
+                  </div>
+                  <span className="rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[10px] font-semibold text-[#7C3AED]">Preview</span>
                 </div>
-                <h3 className="mt-4 text-2xl font-bold tracking-tight text-[#1E1035] sm:text-3xl">Website SEO &amp; Health Auditor</h3>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6D6582]">
-                  Audit technical SEO, inspect page-level issues, check your sitemap and robots.txt, and review mobile performance — then get prioritized recommendations in one report.
-                </p>
-                <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                  {[
-                    'Technical SEO and indexability checks',
-                    'Page-by-page issue discovery',
-                    'Mobile PageSpeed insights',
-                    'Prioritized fixes and PDF export',
-                  ].map((item) => (
-                    <div key={item} className="flex items-start gap-2 text-xs leading-5 text-[#4F4863]">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {item}
-                    </div>
+                <div className="grid grid-cols-3 gap-2 p-3 sm:p-4">
+                  {['Overview','Page checks','Action plan'].map((item,index)=>(
+                    <div key={item} className={`rounded-lg border px-2 py-2 text-center text-[10px] font-semibold ${index===0?'border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED]':'border-[#EDE9FE] bg-white text-[#6D6582]'}`}>{item}</div>
                   ))}
                 </div>
-                <div className="mt-7 flex flex-wrap items-center gap-3">
-                  <Link href="/website-seo-auditor" className="inline-flex items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]">
-                    Explore SaaS <ArrowUpRight className="h-4 w-4" />
-                  </Link>
-                  <span className="text-xs text-[#8B849F]">No account required for the beta audit</span>
-                </div>
-              </div>
-              <div className="flex min-h-[250px] flex-col justify-between border-t border-[#EDE9FE] bg-[#FAF9FE] p-6 sm:p-8 lg:border-l lg:border-t-0">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#DDD6FE] bg-white text-[#7C3AED]"><Shield className="h-5 w-5" /></div>
-                    <span className="text-xs font-semibold text-[#7C3AED]">PRBSolver SaaS</span>
-                  </div>
-                  <div className="mt-7 space-y-3">
-                    {[
-                      ['Crawl coverage', 'Up to 10 pages'],
-                      ['Audit focus', 'Technical SEO'],
-                      ['Report format', 'Prioritized + PDF'],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex items-center justify-between gap-3 border-b border-[#EDE9FE] pb-2.5 text-xs">
-                        <span className="text-[#6D6582]">{label}</span>
-                        <span className="font-semibold text-[#1E1035]">{value}</span>
+                <div className="space-y-3 px-4 pb-4">
+                  <div className="rounded-xl border border-[#EDE9FE] p-3">
+                    <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold text-[#1E1035]">Technical checks</span><span className="text-[10px] text-[#8B849F]">Illustrative</span></div>
+                    {['Indexability signals','Page titles & descriptions','Canonical configuration','Sitemap & robots.txt'].map((item,index)=>(
+                      <div key={item} className="flex items-center justify-between gap-3 border-t border-[#F2EFF9] py-2 text-[10px]">
+                        <span className="text-[#6D6582]">{item}</span>
+                        <span className={`rounded-full px-2 py-0.5 font-semibold ${index===1?'bg-amber-50 text-amber-700':'bg-[#F5F3FF] text-[#6D28D9]'}`}>{index===1?'Review':'Check'}</span>
                       </div>
                     ))}
                   </div>
+                  <div className="flex items-center gap-2 rounded-xl bg-[#F5F3FF] p-3 text-[10px] leading-4 text-[#6D6582]">
+                    <Shield className="h-4 w-4 shrink-0 text-[#7C3AED]" />
+                    <span>Illustrative layout only — actual findings are generated when you run an audit.</span>
+                  </div>
                 </div>
-                <p className="mt-6 flex items-center gap-2 text-xs text-[#6D6582]"><Smartphone className="h-4 w-4 text-[#7C3AED]" /> Designed for desktop and mobile screens</p>
               </div>
             </div>
-          </article>
+          </div>
         </section>
 
         {/* 5. TOOL CATEGORIES SECTION */}
