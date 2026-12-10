@@ -26,3 +26,5 @@ jobs:
         run: bun run validate:modules
       - name: Test feature access policy
         run: bun run test:platform
+      - name: Test SEO auditor HTML parsing
+        run: bun run test:seo-auditor
