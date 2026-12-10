@@ -39,7 +39,7 @@ function adminApiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const url = req.url?.split('?')[0];
         try {
-          if (url === '/api/admin/login') {
+          if (url === '/api/secure') {\n            const handler = (await import('./api/secure')).default;\n            return await handler(req as any, res as any);\n          }\n          if (url === '/api/admin/login') {
             const handler = (await import('./api/admin/login')).default;
             return await handler(req as any, res as any);
           }
