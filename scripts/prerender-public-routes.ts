@@ -66,7 +66,7 @@ const dynamicRoutes = [
 ];
 
 const routes = [
-  '/', '/tools', '/category', '/categories', '/guides',
+  '/', '/tools', '/website-seo-auditor', '/category', '/categories', '/guides',
   '/guides/compound-interest-calculator-formula-and-examples',
   '/request-a-tool', '/about', '/contact', '/privacy-policy',
   '/terms', '/cookie-policy', '/sitemap',
