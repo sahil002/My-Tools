@@ -94,5 +94,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/secure.ts": {
+      "maxDuration": 60
+    }
+  }
 }
