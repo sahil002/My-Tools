@@ -40,3 +40,9 @@ Every module should include:
 - A module must be buildable/testable independently where practical.
 
 The first module planned for this structure is `website-seo-auditor`. This folder is a structural foundation only; the product implementation will be added after the platform integration is designed and tested.
+
+## Current modules
+
+- `website-seo-auditor/`: first-party development scaffold; private/noindex; not yet an operational crawler.
+
+Run `npm run validate:modules` to check module manifests, route conventions, and required entry files.
