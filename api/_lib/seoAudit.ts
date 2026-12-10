@@ -24,7 +24,7 @@ const MAX_PAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_PAGES = 10;
 const MAX_REDIRECTS = 3;
-const PAGE_TIMEOUT_MS = 6500;
+const PAGE_TIMEOUT_MS = 4000;
 
 function isPrivateAddress(address: string): boolean {
   const family = net.isIP(address);
