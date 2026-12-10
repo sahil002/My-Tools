@@ -17,7 +17,7 @@ import {
   toggleToolStatus,
   removeCustomTool,
   ToolListItem,
-} from '../../src/services/customToolsService';
+} from '../../tools/zip-uploaded';
 import {
   Wrench,
   Search,
@@ -42,7 +42,7 @@ import {
 } from 'lucide-react';
 import { ToolCategory } from '../types';
 import { getAllCategoriesFromStorage } from '../services/categoryStorageDB';
-import { getDBCustomToolBySlug } from '../services/toolStorageDB';
+import { getDBCustomToolBySlug } from '../../tools/zip-uploaded';
 
 export function AdminToolsView() {
   const { navigate } = useRouter();
