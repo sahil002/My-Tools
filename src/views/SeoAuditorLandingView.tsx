@@ -10,9 +10,7 @@ import {
   Gauge,
   Globe2,
   LockKeyhole,
-  Search,
   ShieldCheck,
-  Smartphone,
   Zap,
 } from 'lucide-react';
 
