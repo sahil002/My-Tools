@@ -147,7 +147,7 @@ function stripHtml(value: string): string {
     .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ').trim();
 }
-function attr(tag: string, name: string): string {
+export function attr(tag: string, name: string): string {
   const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
   return decodeEntities(match ? (match[1] ?? match[2] ?? match[3] ?? '') : '');
 }
