@@ -177,7 +177,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const feature = settings.features.find((item) => item.key === 'seo-auditor.basic-audit');
     let verifiedEmail = '';
     const authHeader = String(req.headers.authorization || '');
-    const bearer = authHeader.match(/^Bearer\\s+(.+)$/i)?.[1];
+    const bearer = authHeader.match(/^Bearer\s+(.+)$/i)?.[1];
     if (bearer) {
       const authClient = getSupabaseServerClient(false);
       if (authClient) {
@@ -469,7 +469,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       } else if (body?.action === 'override') {
         const email = String(body.email || '').trim().toLowerCase();
         const feature = settings.features.find((item) => item.key === body.featureKey);
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !feature || !['allow', 'deny'].includes(String(body.override))) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !feature || !['allow', 'deny'].includes(String(body.override))) {
           return send(res, 400, { success: false, error: 'A valid account email, feature and override are required.' });
         }
         settings.userOverrides[email] = { ...(settings.userOverrides[email] || {}), [feature.key]: body.override! };
@@ -477,7 +477,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         target = `${email} · ${feature.key}`;
       } else if (body?.action === 'remove-override') {
         const email = String(body.email || '').trim().toLowerCase();
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !settings.features.some((item) => item.key === body.featureKey)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !settings.features.some((item) => item.key === body.featureKey)) {
           return send(res, 400, { success: false, error: 'A valid account email and feature are required.' });
         }
         if (settings.userOverrides[email]) {
