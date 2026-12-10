@@ -26,15 +26,6 @@ export const PLATFORM_FEATURES: PlatformFeatureDefinition[] = [
     moduleId: 'website-seo-auditor',
   },
   {
-    key: 'seo-auditor.page-limit-10',
-    plan: 'free',
-    enabled: true,
-    defaultEnabled: true,
-    label: '10-page audit limit',
-    description: 'Free plan crawl allowance: up to 10 same-site pages per audit.',
-    moduleId: 'website-seo-auditor',
-  },
-  {
     key: 'seo-auditor.audit-history',
     plan: 'paid',
     enabled: false,
