@@ -32,7 +32,7 @@ import {
   Table,
   Lightbulb,
 } from 'lucide-react';
-import { getDBCustomToolBySlug, getDBStatusOverrides, DBToolRecord } from '../services/toolStorageDB';
+import { getDBCustomToolBySlug, getDBStatusOverrides, DBToolRecord } from '../../tools/zip-uploaded';
 import { recordToolView } from '../services/toolAnalyticsService';
 import { ToolCommentsSection } from '../components/tools/ToolCommentsSection';
 import { ToolItem } from '../types';

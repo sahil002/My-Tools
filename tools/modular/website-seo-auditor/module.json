@@ -1,0 +1,20 @@
+{
+  "id": "website-seo-auditor",
+  "name": "Website SEO & Health Auditor",
+  "version": "0.1.0",
+  "description": "Technical SEO, website health, and prioritized audit reports.",
+  "deliveryType": "modular",
+  "status": "development",
+  "route": "/apps/website-seo-auditor",
+  "category": "developer-tools",
+  "featureKeys": [
+    "seo-auditor.basic-audit",
+    "seo-auditor.pdf-export",
+    "seo-auditor.audit-history",
+    "seo-auditor.scheduled-monitoring",
+    "seo-auditor.extended-crawl",
+    "seo-auditor.competitor-comparison",
+    "seo-auditor.white-label-reports"
+  ],
+  "defaultVisibility": "private"
+}

@@ -1,4 +1,5 @@
 import { RouterProvider, useRouter, Link } from './context/RouterContext';
+import { ModuleRoute } from '../tools/platform/ModuleRoute';
 import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -31,6 +32,7 @@ import { AdminSeoView } from './views/AdminSeoView';
 import { AdminGuidesView } from './views/AdminGuidesView';
 import { AdminPostEditorView } from './views/AdminPostEditorView';
 import { AdminSiteHealthView } from './views/AdminSiteHealthView';
+import { AdminFeaturesView } from './views/AdminFeaturesView';
 import { RequestToolView } from './views/RequestToolView';
 import { FavoritesView } from './views/FavoritesView';
 import { getAdminLoginRoute } from './services/adminAuth';
@@ -104,6 +106,9 @@ function AppContent() {
         if (segments[1] === 'seo') {
           return <AdminSeoView />;
         }
+        if (segments[1] === 'features') {
+          return <AdminFeaturesView />;
+        }
         if (segments[1] === 'site-health' || segments[1] === 'website-health') {
           return <AdminSiteHealthView />;
         }
@@ -125,6 +130,11 @@ function AppContent() {
     }
 
     const firstSegment = segments[0];
+
+    // First-party modular tools and SaaS applications use an isolated lazy-loaded route.
+    if (firstSegment === 'apps' && segments.length === 2) {
+      return <ModuleRoute moduleId={segments[1]} />;
+    }
 
     // 2. Categories Directory
     if ((firstSegment === 'category' || firstSegment === 'categories') && segments.length === 1) {

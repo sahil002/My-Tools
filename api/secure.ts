@@ -3,6 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
 import { getAuthenticatedAdminFromRequest, parseJsonBody, sendJson } from './_lib/adminAuthServer.js';
 import { getSupabaseServerClient } from './_lib/supabaseServer.js';
+import { createDefaultPlatformFeatureSettings } from '../tools/platform/featureCatalog.js';
+import { normalizePlatformFeatureSettings } from '../tools/platform/featureSettings.js';
+import { runWebsiteSeoAudit } from './_lib/seoAudit.js';
+import { checkSharedRateLimit, recordSharedRateLimitFailure } from './_lib/adminRateLimit.js';
 
 function routeFor(req: IncomingMessage): string {
   return new URL(req.url || '/', 'http://localhost').searchParams.get('route') || '';
@@ -135,6 +139,79 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.statusCode = 200;
     res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`);
     return;
+  }
+
+  // Public feature flags expose availability only; plan enforcement remains server-side.
+  if (route === 'public-feature-access') {
+    if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return send(res, 405, { success: false, error: 'Method not allowed.' }); }
+    const db = getSupabaseServerClient(true);
+    if (!db) return send(res, 503, { success: false, error: 'Feature configuration is unavailable.' });
+    const { data, error } = await db.from('site_settings').select('value').eq('key', 'tool_platform_features_v1').maybeSingle();
+    if (error) return send(res, 503, { success: false, error: 'Feature configuration is unavailable.' });
+    const settings = normalizePlatformFeatureSettings(data?.value);
+    return send(res, 200, {
+      success: true,
+      globalEnabled: settings.globalEnabled,
+      features: settings.features.map((feature) => ({
+        key: feature.key,
+        plan: feature.plan,
+        enabled: settings.globalEnabled && feature.enabled && feature.plan === 'free',
+      })),
+    }, 'no-store');
+  }
+
+  // Free SEO audit API. The target host is DNS-resolved and pinned to a public IP
+  // before every request to prevent access to local/private infrastructure.
+  if (route === 'seo-audit') {
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send(res, 405, { success: false, error: 'Method not allowed.' }); }
+    let body: any;
+    try { body = await readRawBody(req, 8192); }
+    catch (error: any) { return send(res, error.statusCode || 400, { success: false, error: error.message || 'Invalid request.' }); }
+    const targetUrl = String(body?.url || '').trim();
+    if (!targetUrl || targetUrl.length > 2048) return send(res, 400, { success: false, error: 'Enter a valid website URL (maximum 2,048 characters).' });
+    const db = getSupabaseServerClient(true);
+    if (!db) return send(res, 503, { success: false, error: 'Audit service is temporarily unavailable.' });
+    const { data: stored, error: settingsError } = await db.from('site_settings').select('value').eq('key', 'tool_platform_features_v1').maybeSingle();
+    if (settingsError) return send(res, 503, { success: false, error: 'Feature settings could not be checked.' });
+    const settings = normalizePlatformFeatureSettings(stored?.value);
+    const feature = settings.features.find((item) => item.key === 'seo-auditor.basic-audit');
+    let verifiedEmail = '';
+    const authHeader = String(req.headers.authorization || '');
+    const bearer = authHeader.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (bearer) {
+      const authClient = getSupabaseServerClient(false);
+      if (authClient) {
+        const { data: authData } = await authClient.auth.getUser(bearer);
+        verifiedEmail = String(authData?.user?.email || '').trim().toLowerCase();
+      }
+    }
+    const override = verifiedEmail ? settings.userOverrides[verifiedEmail]?.['seo-auditor.basic-audit'] : undefined;
+    const allowed = settings.globalEnabled && Boolean(feature?.enabled) && override !== 'deny' && (override === 'allow' || feature?.plan === 'free');
+    if (!allowed) return send(res, 403, { success: false, error: 'Website SEO audits are currently disabled.' });
+
+    const forwarded = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+    const rateKey = `seo-audit-ip:${forwarded.slice(0, 128)}`;
+    try {
+      const quota = await checkSharedRateLimit(rateKey, 5, 24 * 60 * 60);
+      if (quota.isLocked) return send(res, 429, { success: false, error: 'Daily free audit limit reached. Please try again tomorrow.', retryAfterSeconds: quota.secondsLeft });
+      await recordSharedRateLimitFailure(rateKey, 5, 24 * 60 * 60);
+    } catch {
+      return send(res, 503, { success: false, error: 'Usage protection is temporarily unavailable. Please try again later.' });
+    }
+
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    const emit = (event: unknown) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`); };
+    try {
+      const result = await runWebsiteSeoAudit(targetUrl, (progress) => emit({ type: 'progress', ...progress }));
+      emit({ type: 'result', result });
+    } catch (error) {
+      emit({ type: 'error', error: error instanceof Error ? error.message : 'Audit failed. Please try again.' });
+    }
+    return res.end();
   }
 
   // Public, read-only category metadata.
@@ -354,13 +431,80 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   // Everything below is administrator-only and uses the server-only Supabase key.
-  const adminRoutes = new Set(['admin-categories', 'admin-guides', 'admin-settings', 'admin-moderation', 'admin-tools-db']);
+  const adminRoutes = new Set(['admin-categories', 'admin-guides', 'admin-settings', 'admin-moderation', 'admin-tools-db', 'admin-features']);
   if (!adminRoutes.has(route)) return send(res, 404, { success: false, error: 'Unknown API route.' });
   if (!getAuthenticatedAdminFromRequest(req)) return send(res, 401, { success: false, error: 'Authentication required.' });
   const db = getSupabaseServerClient(true);
   if (!db) return send(res, 503, { success: false, error: 'Secure database configuration is missing.' });
 
   try {
+    if (route === 'admin-features') {
+      const settingsKey = 'tool_platform_features_v1';
+      const readSettings = async () => {
+        const { data, error } = await db.from('site_settings').select('value').eq('key', settingsKey).maybeSingle();
+        if (error) throw new Error('Unable to read feature settings.');
+        return normalizePlatformFeatureSettings(data?.value || createDefaultPlatformFeatureSettings());
+      };
+      if (req.method === 'GET') {
+        const settings = await readSettings();
+        return send(res, 200, { success: true, settings });
+      }
+      if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return send(res, 405, { success: false, error: 'Method not allowed.' }); }
+      const body = await parseJsonBody<{ action?: string; enabled?: boolean; featureKey?: string; email?: string; override?: 'allow' | 'deny' }>(req);
+      const settings = await readSettings();
+      const actor = getAuthenticatedAdminFromRequest(req)?.email || 'admin';
+      let actionLabel = '';
+      let target = '';
+      if (body?.action === 'global') {
+        if (typeof body.enabled !== 'boolean') return send(res, 400, { success: false, error: 'A valid global enabled value is required.' });
+        settings.globalEnabled = body.enabled;
+        actionLabel = body.enabled ? 'Enabled global modular features' : 'Disabled global modular features';
+      } else if (body?.action === 'feature') {
+        const feature = settings.features.find((item) => item.key === body.featureKey);
+        if (!feature || typeof body.enabled !== 'boolean') return send(res, 400, { success: false, error: 'A valid feature and enabled value are required.' });
+        feature.enabled = body.enabled;
+        // Paid features remain disabled unless an administrator explicitly enables them.
+        actionLabel = `${body.enabled ? 'Enabled' : 'Disabled'} ${feature.plan} feature`;
+        target = feature.key;
+      } else if (body?.action === 'override') {
+        const email = String(body.email || '').trim().toLowerCase();
+        const feature = settings.features.find((item) => item.key === body.featureKey);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !feature || !['allow', 'deny'].includes(String(body.override))) {
+          return send(res, 400, { success: false, error: 'A valid account email, feature and override are required.' });
+        }
+        settings.userOverrides[email] = { ...(settings.userOverrides[email] || {}), [feature.key]: body.override! };
+        actionLabel = `Set user override: ${body.override}`;
+        target = `${email} · ${feature.key}`;
+      } else if (body?.action === 'remove-override') {
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !settings.features.some((item) => item.key === body.featureKey)) {
+          return send(res, 400, { success: false, error: 'A valid account email and feature are required.' });
+        }
+        if (settings.userOverrides[email]) {
+          delete settings.userOverrides[email][String(body.featureKey)];
+          if (!Object.keys(settings.userOverrides[email]).length) delete settings.userOverrides[email];
+        }
+        actionLabel = 'Removed user override';
+        target = `${email} · ${String(body.featureKey)}`;
+      } else {
+        return send(res, 400, { success: false, error: 'Unknown feature settings action.' });
+      }
+      settings.auditLog = [{
+        id: crypto.randomUUID(),
+        action: actionLabel,
+        actor,
+        target: target || undefined,
+        createdAt: new Date().toISOString(),
+      }, ...settings.auditLog].slice(0, 200);
+      const { error } = await db.from('site_settings').upsert({
+        key: settingsKey,
+        value: settings,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'key' });
+      if (error) return send(res, 500, { success: false, error: 'Unable to save feature settings.' });
+      return send(res, 200, { success: true, settings });
+    }
+
     if (route === 'admin-categories') {
       if (req.method === 'GET') {
         const { data, error } = await db.from('categories')

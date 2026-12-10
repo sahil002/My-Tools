@@ -1,0 +1,356 @@
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import http from 'node:http';
+import https from 'node:https';
+
+export interface AuditProgress {
+  stage: 'validating' | 'connecting' | 'crawling' | 'analyzing' | 'complete';
+  message: string;
+  completedPages: number;
+  totalPages: number;
+  currentUrl?: string;
+}
+
+type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number };
+type AuditIssue = { code: string; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; detail: string; recommendation: string; url?: string };
+type PageResult = {
+  url: string; status: number; title: string; description: string; canonical: string;
+  robots: string; h1Count: number; h2Count: number; imageCount: number;
+  imagesMissingAlt: number; internalLinks: number; externalLinks: number;
+  wordCount: number; responseTimeMs: number; bytes: number; issues: AuditIssue[];
+};
+
+const MAX_PAGE_BYTES = 10 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+const MAX_PAGES = 10;
+const MAX_REDIRECTS = 3;
+const PAGE_TIMEOUT_MS = 4000;
+
+function isPrivateAddress(address: string): boolean {
+  const family = net.isIP(address);
+  if (family === 4) {
+    const p = address.split('.').map(Number);
+    if (p.length !== 4) return true;
+    const [a,b] = p;
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
+      (a === 192 && b === 0) || (a === 192 && b === 88 && p[2] === 99) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && p[2] === 100))) ||
+      (a === 203 && b === 0 && p[2] === 113);
+  }
+  if (family === 6) {
+    const value = address.toLowerCase();
+    if (value.startsWith('::ffff:')) return isPrivateAddress(value.slice(7));
+    // Only globally routable 2000::/3 addresses are accepted.
+    if (!/^2[0-9a-f][0-9a-f:]*$/.test(value)) return true;
+    if (value.startsWith('2001:db8:') || value.startsWith('2001:10:')) return true;
+    return false;
+  }
+  return true;
+}
+
+async function resolvePublicAddress(hostname: string): Promise<{ address: string; family: number }> {
+  const family = net.isIP(hostname);
+  if (family) {
+    if (isPrivateAddress(hostname)) throw new Error('Private or reserved network addresses are not allowed.');
+    return { address: hostname, family };
+  }
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Local network hostnames are not allowed.');
+  }
+  const records = await dns.lookup(host, { all: true, verbatim: true });
+  if (!records.length || records.some((record) => isPrivateAddress(record.address))) {
+    throw new Error('The hostname resolves to a private or reserved network address.');
+  }
+  return { address: records[0].address, family: records[0].family };
+}
+
+function requestPinned(url: URL, address: { address: string; family: number }): Promise<SafeResponse> {
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === 'https:' ? https : http;
+    const started = Date.now();
+    const options: http.RequestOptions = {
+      protocol: url.protocol,
+      hostname: url.hostname,
+      port: url.port || (url.protocol === 'https:' ? 443 : 80),
+      path: url.pathname + url.search,
+      method: 'GET',
+      headers: {
+        'User-Agent': 'PRBSolver-SEO-Auditor/1.0 (+https://www.prbsolver.com)',
+        Accept: 'text/html,application/xhtml+xml,application/xml,text/plain;q=0.9,*/*;q=0.5',
+        'Accept-Encoding': 'identity',
+        Connection: 'close',
+      },
+      agent: false,
+      lookup: ((_hostname: string, lookupOptions: any, callback: (...args: any[]) => void) => {
+        if (lookupOptions?.all) callback(null, [{ address: address.address, family: address.family }]);
+        else callback(null, address.address, address.family);
+      }) as any,
+      ...(url.protocol === 'https:' && !net.isIP(url.hostname) ? { servername: url.hostname } : {}),
+    };
+    const request = transport.request(options, (response) => {
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      response.on('data', (chunk: Buffer) => {
+        bytes += chunk.length;
+        if (bytes > MAX_PAGE_BYTES) {
+          request.destroy(new Error('Page exceeded the 10 MB per-page limit.'));
+          return;
+        }
+        chunks.push(Buffer.from(chunk));
+      });
+      response.on('end', () => resolve({
+        status: response.statusCode || 0,
+        headers: response.headers,
+        body: Buffer.concat(chunks).toString('utf8'),
+        url: url.toString(),
+        bytes,
+      }));
+    });
+    request.setTimeout(PAGE_TIMEOUT_MS, () => request.destroy(new Error('Page request timed out.')));
+    request.on('error', reject);
+    request.end();
+  });
+}
+
+async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES): Promise<SafeResponse> {
+  let url: URL;
+  try { url = new URL(input); } catch { throw new Error('Enter a valid website URL.'); }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS websites are supported.');
+  if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.');
+  if (!url.hostname || url.hostname.length > 253) throw new Error('Invalid hostname.');
+  for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
+    const address = await resolvePublicAddress(url.hostname);
+    const response = await requestPinned(url, address);
+    if ([301,302,303,307,308].includes(response.status)) {
+      const location = response.headers.location;
+      if (!location || redirect === MAX_REDIRECTS) throw new Error('Website redirected too many times.');
+      url = new URL(location, url);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Unsafe redirect target.');
+      continue;
+    }
+    if (response.bytes > maxBytes) throw new Error('Page exceeded the allowed response size.');
+    return response;
+  }
+  throw new Error('Unable to safely retrieve the requested page.');
+}
+
+function decodeEntities(value: string): string {
+  return value.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+}
+function stripHtml(value: string): string {
+  return decodeEntities(value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ').trim();
+}
+function attr(tag: string, name: string): string {
+  const match = tag.match(new RegExp('\\\\b' + name + '\\\\s*=\\\\s*(?:"([^"]*)"|\\\'([^\\\']*)\\\'|([^\\\\s>]+))', 'i'));
+  return decodeEntities(match ? (match[1] ?? match[2] ?? match[3] ?? '') : '');
+}
+function metaContent(html: string, name: string): string {
+  const tags = html.match(/<meta\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const key = attr(tag, 'name') || attr(tag, 'property');
+    if (key.toLowerCase() === name.toLowerCase()) return attr(tag, 'content');
+  }
+  return '';
+}
+function addIssue(issues: AuditIssue[], issue: AuditIssue) { issues.push(issue); }
+
+function analyzePage(url: string, response: SafeResponse): PageResult {
+  const html = response.body;
+  const pageIssues: AuditIssue[] = [];
+  const title = decodeEntities((html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim());
+  const description = metaContent(html, 'description');
+  const robots = metaContent(html, 'robots') || metaContent(html, 'googlebot');
+  const canonicalTag = (html.match(/<link\b[^>]*>/gi) || []).find((tag) => /\brel\s*=\s*["'][^"']*canonical[^"']*["']/i.test(tag));
+  const canonicalHref = canonicalTag ? attr(canonicalTag, 'href') : '';
+  let canonical = '';
+  try { canonical = canonicalHref ? new URL(canonicalHref, url).toString() : ''; } catch {}
+  const h1Count = (html.match(/<h1\b/gi) || []).length;
+  const h2Count = (html.match(/<h2\b/gi) || []).length;
+  const imageTags = html.match(/<img\b[^>]*>/gi) || [];
+  const imagesMissingAlt = imageTags.filter((tag) => attr(tag, 'alt').trim() === '').length;
+  const anchors = html.match(/<a\b[^>]*>/gi) || [];
+  let internalLinks = 0, externalLinks = 0;
+  const wordCount = stripHtml(html).split(/\s+/).filter(Boolean).length;
+  const viewport = /<meta\b[^>]*name\s*=\s*["']viewport["']/i.test(html);
+  const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] || '';
+  const lang = attr(htmlTag, 'lang');
+  let base: URL;
+  try { base = new URL(url); } catch { base = new URL('https://invalid.local'); }
+  for (const tag of anchors) {
+    const href = attr(tag, 'href').trim();
+    if (!href || href.startsWith('#') || /^(mailto:|tel:|javascript:|data:)/i.test(href)) continue;
+    try { new URL(href, base).origin === base.origin ? internalLinks++ : externalLinks++; } catch {}
+  }
+  const add = (code: string, severity: AuditIssue['severity'], issueTitle: string, detail: string, recommendation: string) =>
+    addIssue(pageIssues, { code, severity, title: issueTitle, detail, recommendation, url });
+  if (response.status >= 400) add('http-status', response.status >= 500 ? 'critical' : 'high', 'Page returns an error status', `HTTP ${response.status}`, 'Restore the page or remove/update links that point to it.');
+  if (!title) add('missing-title', 'high', 'Missing page title', 'No HTML title tag was found.', 'Add a unique, descriptive title tag.');
+  else if (title.length < 20 || title.length > 60) add('title-length', 'low', 'Title length could be improved', `Title contains ${title.length} characters.`, 'Aim for a clear title around 20–60 characters; treat this as a guideline, not a ranking rule.');
+  if (!description) add('missing-description', 'high', 'Missing meta description', 'No meta description was found.', 'Add a unique summary that accurately describes this page.');
+  else if (description.length < 70 || description.length > 160) add('description-length', 'low', 'Meta description length could be improved', `Description contains ${description.length} characters.`, 'Review the description for a concise, useful search snippet.');
+  if (!canonical) add('missing-canonical', 'medium', 'Missing canonical URL', 'No canonical link was found.', 'Add an absolute canonical URL for the preferred page.');
+  else if (new URL(canonical).origin !== base.origin) add('external-canonical', 'high', 'Canonical points to another origin', canonical, 'Confirm that cross-domain canonicalization is intentional.');
+  if (/noindex/i.test(robots)) add('noindex', 'critical', 'Page blocks search indexing', `Robots meta contains: ${robots}`, 'Remove noindex if this page should appear in search results.');
+  if (h1Count === 0) add('missing-h1', 'medium', 'Missing H1 heading', 'No H1 heading was found.', 'Add one clear primary heading that describes the page.');
+  if (h1Count > 1) add('multiple-h1', 'low', 'Multiple H1 headings', `Found ${h1Count} H1 headings.`, 'Review heading hierarchy so the primary page topic is clear.');
+  if (!viewport) add('missing-viewport', 'high', 'Missing mobile viewport', 'The page does not declare a responsive viewport.', 'Add a width=device-width viewport meta tag.');
+  if (!lang) add('missing-lang', 'low', 'Missing document language', 'The HTML element has no lang attribute.', 'Set the correct language on the html element.');
+  if (imagesMissingAlt) add('image-alt', 'medium', 'Images missing alternative text', `${imagesMissingAlt} of ${imageTags.length} images have no alt text.`, 'Add meaningful alt text to informative images; use empty alt text for decorative images.');
+  if (wordCount < 100) add('thin-content', 'low', 'Very little readable page text', `Approximately ${wordCount} words were detected.`, 'Check whether the page provides enough useful content for its purpose.');
+  if (response.headers['x-robots-tag'] && /noindex/i.test(String(response.headers['x-robots-tag']))) {
+    add('header-noindex', 'critical', 'HTTP header blocks indexing', String(response.headers['x-robots-tag']), 'Remove the noindex X-Robots-Tag if the page should be indexed.');
+  }
+  return {
+    url, status: response.status, title, description, canonical, robots, h1Count, h2Count,
+    imageCount: imageTags.length, imagesMissingAlt, internalLinks, externalLinks,
+    wordCount, responseTimeMs: 0, bytes: response.bytes, issues: pageIssues,
+  };
+}
+
+async function getPageSpeed(url: string) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const endpoint = new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
+    endpoint.searchParams.set('url', url);
+    endpoint.searchParams.set('strategy', 'mobile');
+    endpoint.searchParams.append('category', 'performance');
+    const response = await fetch(endpoint, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    if (!response.ok) return { available: false, error: `PageSpeed Insights returned HTTP ${response.status}.` };
+    const json: any = await response.json();
+    const audits = json?.lighthouseResult?.audits || {};
+    const metrics = {
+      lcpMs: audits['largest-contentful-paint']?.numericValue ?? null,
+      cls: audits['cumulative-layout-shift']?.numericValue ?? null,
+      inpMs: audits['interaction-to-next-paint']?.numericValue ?? audits['experimental-interaction-to-next-paint']?.numericValue ?? null,
+      fcpMs: audits['first-contentful-paint']?.numericValue ?? null,
+      tbtMs: audits['total-blocking-time']?.numericValue ?? null,
+    };
+    return {
+      available: true,
+      performanceScore: typeof json?.lighthouseResult?.categories?.performance?.score === 'number'
+        ? Math.round(json.lighthouseResult.categories.performance.score * 100) : null,
+      metrics,
+      source: 'Google PageSpeed Insights · mobile lab data',
+    };
+  } catch {
+    return { available: false, error: 'PageSpeed Insights was unavailable or timed out. The technical SEO audit is still complete.' };
+  } finally { clearTimeout(timer); }
+}
+
+export async function runWebsiteSeoAudit(
+  inputUrl: string,
+  onProgress: (progress: AuditProgress) => void,
+): Promise<any> {
+  onProgress({ stage: 'validating', message: 'Validating website URL and network destination…', completedPages: 0, totalPages: MAX_PAGES });
+  let start: URL;
+  try { start = new URL(inputUrl); } catch { throw new Error('Enter a valid website URL, including https:// or http://.'); }
+  if (!['http:', 'https:'].includes(start.protocol) || start.username || start.password) throw new Error('Only public HTTP/HTTPS URLs without credentials are supported.');
+  if (!start.pathname || start.pathname === '/') start.pathname = '/';
+  const normalizedStart = start.toString();
+  const origin = start.origin;
+
+  onProgress({ stage: 'connecting', message: 'Checking robots.txt and sitemap.xml…', completedPages: 0, totalPages: MAX_PAGES, currentUrl: origin });
+  const [robotsResult, sitemapResult] = await Promise.all([
+    safeFetch(new URL('/robots.txt', origin).toString()).catch(() => null),
+    safeFetch(new URL('/sitemap.xml', origin).toString()).catch(() => null),
+  ]);
+  const robotsText = robotsResult?.body || '';
+  const sitemapText = sitemapResult?.body || '';
+  const sitemapPresent = Boolean(sitemapResult && sitemapResult.status >= 200 && sitemapResult.status < 300 && /<urlset|<sitemapindex/i.test(sitemapText));
+  const robotsPresent = Boolean(robotsResult && robotsResult.status >= 200 && robotsResult.status < 400);
+  const sitemapBlocked = /^\s*User-agent:\s*\*\s*[\s\S]*?Disallow:\s*\/\s*$/im.test(robotsText);
+  const sitemapDeclared = /Sitemap:\s*https?:\/\//i.test(robotsText);
+
+  const queue = [normalizedStart];
+  const visited = new Set<string>();
+  const pages: PageResult[] = [];
+  const issues: AuditIssue[] = [];
+  let totalBytes = 0;
+  let robotsStatus = robotsResult?.status ?? 0;
+  let sitemapStatus = sitemapResult?.status ?? 0;
+
+  while (queue.length && pages.length < MAX_PAGES && totalBytes < MAX_TOTAL_BYTES) {
+    const current = queue.shift()!;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    onProgress({
+      stage: 'crawling',
+      message: `Checking page ${pages.length + 1} of ${MAX_PAGES}…`,
+      completedPages: pages.length,
+      totalPages: MAX_PAGES,
+      currentUrl: current,
+    });
+    const started = Date.now();
+    try {
+      const response = await safeFetch(current);
+      totalBytes += response.bytes;
+      if (totalBytes > MAX_TOTAL_BYTES) throw new Error('The 50 MB total crawl limit was reached.');
+      const page = analyzePage(current, response);
+      page.responseTimeMs = Date.now() - started;
+      pages.push(page);
+      for (const issue of page.issues) issues.push(issue);
+      if (response.status >= 200 && response.status < 400 && /html/i.test(String(response.headers['content-type'] || 'text/html'))) {
+        const hrefs = response.body.match(/<a\b[^>]*>/gi) || [];
+        for (const tag of hrefs) {
+          const href = attr(tag, 'href').trim();
+          if (!href || href.startsWith('#') || /^(mailto:|tel:|javascript:|data:)/i.test(href)) continue;
+          try {
+            const target = new URL(href, current);
+            target.hash = '';
+            if (target.origin === origin && ['http:', 'https:'].includes(target.protocol) && !visited.has(target.toString()) && !queue.includes(target.toString())) {
+              queue.push(target.toString());
+            }
+          } catch {}
+          if (queue.length >= MAX_PAGES * 3) break;
+        }
+      }
+    } catch (error) {
+      issues.push({
+        code: 'crawl-failed', severity: 'high', title: 'Page could not be crawled',
+        detail: error instanceof Error ? error.message : 'The page request failed.',
+        recommendation: 'Check that the URL is public, responds quickly and does not block the auditor.', url: current,
+      });
+    }
+  }
+
+  onProgress({ stage: 'analyzing', message: 'Analyzing technical SEO findings and mobile performance…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
+  if (!robotsPresent) issues.push({ code: 'robots-missing', severity: 'medium', title: 'robots.txt is missing or unavailable', detail: 'The auditor could not retrieve a valid robots.txt response.', recommendation: 'Publish a robots.txt file with crawl guidance and your canonical sitemap URL.' });
+  if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: 'The /sitemap.xml endpoint did not return a valid urlset or sitemapindex.', recommendation: 'Publish a valid XML sitemap containing canonical, indexable URLs.' });
+  if (sitemapPresent && !sitemapDeclared) issues.push({ code: 'sitemap-not-declared', severity: 'low', title: 'Sitemap not referenced in robots.txt', detail: 'No Sitemap directive was found in robots.txt.', recommendation: 'Add a Sitemap: https://example.com/sitemap.xml line to robots.txt.' });
+  if (sitemapBlocked) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
+  if (!pages.length) throw new Error('The auditor could not retrieve any HTML pages. Check that the site is publicly accessible.');
+
+  const first = pages[0];
+  const pageSpeed = await getPageSpeed(first.url);
+  const weights: Record<AuditIssue['severity'], number> = { critical: 18, high: 10, medium: 5, low: 2, info: 0 };
+  const score = Math.max(0, Math.min(100, 100 - issues.reduce((sum, item) => sum + weights[item.severity], 0)));
+  const severityCounts = {
+    critical: issues.filter((i) => i.severity === 'critical').length,
+    high: issues.filter((i) => i.severity === 'high').length,
+    medium: issues.filter((i) => i.severity === 'medium').length,
+    low: issues.filter((i) => i.severity === 'low').length,
+  };
+  const result = {
+    success: true,
+    auditedUrl: normalizedStart,
+    auditedAt: new Date().toISOString(),
+    score,
+    grade: score >= 90 ? 'Excellent' : score >= 75 ? 'Good' : score >= 55 ? 'Needs work' : 'Poor',
+    summary: { pagesCrawled: pages.length, totalBytes, robotsPresent, sitemapPresent, robotsStatus, sitemapStatus, severityCounts },
+    issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
+    pages,
+    pageSpeed,
+    limits: { maxPages: MAX_PAGES, maxBytesPerPage: MAX_PAGE_BYTES, maxTotalBytes: MAX_TOTAL_BYTES },
+    disclaimer: 'This is an automated technical review, not a Google ranking prediction. PageSpeed Insights lab metrics can vary between runs.',
+  };
+  onProgress({ stage: 'complete', message: `Audit complete: ${pages.length} page(s) checked.`, completedPages: pages.length, totalPages: pages.length });
+  return result;
+}

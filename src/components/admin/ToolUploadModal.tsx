@@ -19,8 +19,8 @@ import {
   saveCustomTool,
   ZipValidationResult,
   ToolListItem,
-} from '../../services/customToolsService';
-import { DBToolRecord } from '../../services/toolStorageDB';
+} from '../../../tools/zip-uploaded';
+import { DBToolRecord } from '../../../tools/zip-uploaded';
 import { getAllCategoriesFromStorage, syncCategoriesFromSupabase } from '../../services/categoryStorageDB';
 import { DynamicIcon } from '../DynamicIcon';
 

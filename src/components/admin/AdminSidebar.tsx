@@ -9,6 +9,7 @@ import {
   Megaphone,
   SearchCheck,
   Activity,
+  ToggleLeft,
   Globe2,
   Settings,
   ArrowLeft,
@@ -225,6 +226,12 @@ export function AdminSidebar({
       name: 'SEO & Content',
       path: '/admin/seo',
       icon: SearchCheck,
+    },
+    {
+      id: 'nav-features',
+      name: 'Free & Paid Features',
+      path: '/admin/features',
+      icon: ToggleLeft,
     },
     {
       id: 'nav-site-health',
