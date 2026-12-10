@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
+import { SeoAuditorLandingView } from './views/SeoAuditorLandingView';
 import { ToolsDirectoryView } from './views/ToolsDirectoryView';
 import { CategoriesDirectoryView } from './views/CategoriesDirectoryView';
 import { CategoryView } from './views/CategoryView';
@@ -127,6 +128,11 @@ function AppContent() {
     // 1. Root Homepage
     if (segments.length === 0) {
       return <HomeView />;
+    }
+
+    // Public product landing page; the interactive audit workspace stays on its private app route.
+    if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
+      return <SeoAuditorLandingView />;
     }
 
     const firstSegment = segments[0];
