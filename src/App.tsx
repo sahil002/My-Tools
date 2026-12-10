@@ -1,4 +1,5 @@
 import { RouterProvider, useRouter, Link } from './context/RouterContext';
+import { ModuleRoute } from '../tools/platform/ModuleRoute';
 import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -125,6 +126,11 @@ function AppContent() {
     }
 
     const firstSegment = segments[0];
+
+    // First-party modular tools and SaaS applications use an isolated lazy-loaded route.
+    if (firstSegment === 'apps' && segments.length === 2) {
+      return <ModuleRoute moduleId={segments[1]} />;
+    }
 
     // 2. Categories Directory
     if ((firstSegment === 'category' || firstSegment === 'categories') && segments.length === 1) {
