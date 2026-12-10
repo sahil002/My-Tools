@@ -1,15 +1,9 @@
 import React from 'react';
-import { SEOHelmet } from '../../../src/components/SEOHelmet';
 
 export default function WebsiteSeoAuditorModule() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <SEOHelmet
-        title="Website SEO & Health Auditor | PRBSolver"
-        description="A new modular PRBSolver workspace for website SEO and technical health audits."
-        canonicalPath="/apps/website-seo-auditor"
-        noindex
-      />
+      <meta name="robots" content="noindex, nofollow" />
       <header className="rounded-2xl border border-[#EDE9FE] bg-white p-6 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-[#7C3AED]">PRBSolver modular app · Development</p>
         <h1 className="mt-2 text-2xl font-bold text-[#1E1035] sm:text-3xl">Website SEO &amp; Health Auditor</h1>
