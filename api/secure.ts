@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
 import { getAuthenticatedAdminFromRequest, parseJsonBody, sendJson } from './_lib/adminAuthServer.js';
 import { getSupabaseServerClient } from './_lib/supabaseServer.js';
-import { PLATFORM_FEATURES, createDefaultPlatformFeatureSettings } from '../tools/platform/featureCatalog.js';
+import { createDefaultPlatformFeatureSettings } from '../tools/platform/featureCatalog.js';
 import { normalizePlatformFeatureSettings } from '../tools/platform/featureSettings.js';
 import { runWebsiteSeoAudit } from './_lib/seoAudit.js';
 import { checkSharedRateLimit, recordSharedRateLimitFailure } from './_lib/adminRateLimit.js';
