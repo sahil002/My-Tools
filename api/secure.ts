@@ -204,7 +204,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
-    const emit = (event: unknown) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);;
+    const emit = (event: unknown) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`); };
     try {
       const result = await runWebsiteSeoAudit(targetUrl, (progress) => emit({ type: 'progress', ...progress }));
       emit({ type: 'result', result });
