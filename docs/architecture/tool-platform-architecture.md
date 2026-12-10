@@ -90,3 +90,11 @@ The registry is intentionally explicit: a folder alone does not publish a module
 - Add module-level test/build checks and verify Vercel preview behavior.
 
 The development scaffold is private/noindex and is not included in the public sitemap.
+
+## Feature controls and SEO Auditor V1
+
+The admin console now has a **Free & Paid Features** section. It stores a normalized feature catalog, global kill switch, per-feature switches, email-keyed overrides, and a bounded recent-change log in the existing `site_settings` table. No production schema migration is required for this first version. Admin writes use the existing authenticated server route and service-only Supabase client.
+
+The SEO Auditor V1 is operational as a modular product route. Its API uses DNS resolution and pinned public-IP requests, rejects private/reserved addresses and unsafe redirects, limits the crawl to 10 same-origin pages / 10 MB per page / 50 MB total, and uses the existing persistent rate-limit RPC for five audits per IP per day. Progress is streamed to the browser. PageSpeed Insights is best-effort and may not return metrics for every site. PDF reports are generated in the browser.
+
+CI now checks TypeScript, module manifests, and entitlement policy tests. Paid feature switches default OFF and do not grant paid plan access without a verified entitlement. Billing and customer sign-in are not implemented; email overrides only apply to a valid Supabase Auth bearer identity.
