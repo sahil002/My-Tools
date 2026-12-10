@@ -24,6 +24,7 @@ export function getAllSitemapRoutes(customBaseUrl?: string): SitemapRoute[] {
   const staticPages: { path: string; priority: string; changefreq: SitemapRoute['changefreq'] }[] = [
     { path: '/', priority: '1.0', changefreq: 'weekly' },
     { path: '/tools', priority: '0.9', changefreq: 'daily' },
+    { path: '/website-seo-auditor', priority: '0.8', changefreq: 'weekly' },
     { path: '/category', priority: '0.9', changefreq: 'weekly' },
     { path: '/guides', priority: '0.9', changefreq: 'weekly' },
     // Keep the current compound-interest guide discoverable without Supabase data.
