@@ -12,9 +12,9 @@ const safe = (value: unknown) => JSON.stringify(value ?? []).replace(/</g, '\\u0
 const writeContent = (categories: unknown[], tools: unknown[], guides: unknown[]) => {
   const content = [
     '// Generated at build time from published Supabase records. Do not edit manually.',
-    \`export const PUBLIC_CATEGORIES = \${safe(categories)} as any[];\`,
-    \`export const PUBLIC_TOOLS = \${safe(tools)} as any[];\`,
-    \`export const PUBLIC_GUIDES = \${safe(guides)} as any[];\`,
+    'export const PUBLIC_CATEGORIES = ' + safe(categories) + ' as any[];',
+    'export const PUBLIC_TOOLS = ' + safe(tools) + ' as any[];',
+    'export const PUBLIC_GUIDES = ' + safe(guides) + ' as any[];',
     '',
   ].join('\n');
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -38,12 +38,12 @@ if (!url && !key) {
   ]);
 
   for (const [name, result] of [['categories', cats], ['tools', tools], ['guides', guides]] as const) {
-    if (result.error) throw new Error(\`[public-content] Failed to fetch published \${name}: \${result.error.message}\`);
+    if (result.error) throw new Error('[public-content] Failed to fetch published ' + name + ': ' + result.error.message);
   }
 
   const categories = cats.data ?? [];
   const activeTools = tools.data ?? [];
   const publishedGuides = guides.data ?? [];
   writeContent(categories, activeTools, publishedGuides);
-  console.log(\`[public-content] Generated \${categories.length} categories, \${activeTools.length} tools and \${publishedGuides.length} guides.\`);
+  console.log('[public-content] Generated ' + categories.length + ' categories, ' + activeTools.length + ' tools and ' + publishedGuides.length + ' guides.');
 }
