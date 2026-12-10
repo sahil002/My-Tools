@@ -130,12 +130,13 @@ function AppContent() {
       return <HomeView />;
     }
 
+
+    const firstSegment = segments[0];
+
     // Public product landing page; the interactive audit workspace stays on its private app route.
     if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
       return <SeoAuditorLandingView />;
     }
-
-    const firstSegment = segments[0];
 
     // First-party modular tools and SaaS applications use an isolated lazy-loaded route.
     if (firstSegment === 'apps' && segments.length === 2) {
