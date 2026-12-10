@@ -12,22 +12,21 @@ const safe = (value: unknown) => JSON.stringify(value ?? []).replace(/</g, '\\u0
 const writeContent = (categories: unknown[], tools: unknown[], guides: unknown[]) => {
   const content = [
     '// Generated at build time from published Supabase records. Do not edit manually.',
-    `export const PUBLIC_CATEGORIES = ${safe(categories)} as any[];`,
-    `export const PUBLIC_TOOLS = ${safe(tools)} as any[];`,
-    `export const PUBLIC_GUIDES = ${safe(guides)} as any[];`,
+    \`export const PUBLIC_CATEGORIES = \${safe(categories)} as any[];\`,
+    \`export const PUBLIC_TOOLS = \${safe(tools)} as any[];\`,
+    \`export const PUBLIC_GUIDES = \${safe(guides)} as any[];\`,
     '',
-  ].join('\\n');
+  ].join('\n');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, content, 'utf8');
   fs.writeFileSync(jsonOut, JSON.stringify({ categories, tools, guides }), 'utf8');
 };
 
 if (!url && !key) {
-  // GitHub's untrusted PR checks do not receive deployment secrets. Keep the
-  // build/type checks runnable with an empty generated manifest; Vercel builds
-  // still fetch the real published content because their environment is configured.
+  // PR checks intentionally run without deployment secrets; Vercel builds use
+  // their configured public Supabase environment and generate real content.
   writeContent([], [], []);
-  console.warn('[public-content] Supabase build variables are absent; generated an empty CI manifest.');
+  console.warn('[public-content] Supabase variables absent; generated an empty CI-only manifest.');
 } else if (!url || !key) {
   throw new Error('[public-content] Configure VITE_SUPABASE_URL and either SUPABASE_SERVICE_ROLE_KEY or VITE_SUPABASE_ANON_KEY together.');
 } else {
@@ -39,12 +38,12 @@ if (!url && !key) {
   ]);
 
   for (const [name, result] of [['categories', cats], ['tools', tools], ['guides', guides]] as const) {
-    if (result.error) throw new Error(`[public-content] Failed to fetch published ${name}: ${result.error.message}`);
+    if (result.error) throw new Error(\`[public-content] Failed to fetch published \${name}: \${result.error.message}\`);
   }
 
   const categories = cats.data ?? [];
   const activeTools = tools.data ?? [];
   const publishedGuides = guides.data ?? [];
   writeContent(categories, activeTools, publishedGuides);
-  console.log(`[public-content] Generated ${categories.length} categories, ${activeTools.length} tools and ${publishedGuides.length} guides.`);
+  console.log(\`[public-content] Generated \${categories.length} categories, \${activeTools.length} tools and \${publishedGuides.length} guides.\`);
 }
