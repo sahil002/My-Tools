@@ -69,3 +69,24 @@ A user override must not bypass a global emergency kill switch or server-side sa
 - No migration of uploaded ZIP files out of Supabase Storage.
 - No paid billing activation.
 - No assumption that the existing application can be safely moved to a monorepo without build/test evidence.
+
+## Implemented foundation
+
+The initial modular foundation now includes:
+- Shared module contracts and an explicit allow-listed registry.
+- A lazy-loaded `/apps/<module-id>` route, separate from uploaded ZIP tool rendering.
+- A first development scaffold for `website-seo-auditor`.
+- A ZIP compatibility adapter that delegates to the existing services without moving stored archives or changing Supabase paths.
+- A module manifest validation command: `npm run validate:modules`.
+
+The registry is intentionally explicit: a folder alone does not publish a module. A module must be registered and its status must permit access.
+
+## Remaining before production SaaS launch
+
+- Add persistent feature catalog, plan entitlements, user overrides, and audit-log tables in Supabase.
+- Add authenticated server-side feature checks to every protected API/action; the shared helper alone is not an authorization boundary.
+- Build the admin Free Features and Paid Features screens.
+- Implement the SEO Auditor crawl engine, SSRF-safe URL fetch layer, quotas, progress reporting, PDF export, and tests.
+- Add module-level test/build checks and verify Vercel preview behavior.
+
+The development scaffold is private/noindex and is not included in the public sitemap.
