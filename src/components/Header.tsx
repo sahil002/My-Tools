@@ -123,6 +123,18 @@ export function Header() {
               Home
             </Link>
 
+            <Link
+              href="/website-seo-auditor"
+              onClick={closeAll}
+              className={`py-1 transition-colors relative ${
+                currentPath === '/website-seo-auditor'
+                  ? 'text-[#7C3AED] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#7C3AED] after:rounded-full'
+                  : 'text-[#1E1035] hover:text-[#7C3AED]'
+              }`}
+            >
+              Products
+            </Link>
+
             {/* Categories with Mega Menu Dropdown */}
             <div className="relative" ref={megaMenuRef}>
               <button
@@ -419,6 +431,17 @@ export function Header() {
             </div>
 
             {/* Explore Tools Button */}
+            <Link
+              href="/website-seo-auditor"
+              onClick={closeAll}
+              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold transition-colors ${
+                currentPath === '/website-seo-auditor' ? 'bg-[#F5F3FF] text-[#7C3AED] border border-[#DDD6FE]' : 'text-[#1E1035] hover:bg-[#F5F3FF]'
+              }`}
+            >
+              <span className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-[#7C3AED]" /> Products</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+
             <Link
               href="/tools"
               onClick={closeAll}

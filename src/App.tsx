@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
+import { SeoAuditorLandingView } from './views/SeoAuditorLandingView';
 import { ToolsDirectoryView } from './views/ToolsDirectoryView';
 import { CategoriesDirectoryView } from './views/CategoriesDirectoryView';
 import { CategoryView } from './views/CategoryView';
@@ -129,7 +130,13 @@ function AppContent() {
       return <HomeView />;
     }
 
+
     const firstSegment = segments[0];
+
+    // Public product landing page; the interactive audit workspace stays on its private app route.
+    if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
+      return <SeoAuditorLandingView />;
+    }
 
     // First-party modular tools and SaaS applications use an isolated lazy-loaded route.
     if (firstSegment === 'apps' && segments.length === 2) {
