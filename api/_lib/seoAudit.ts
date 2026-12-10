@@ -150,7 +150,7 @@ function stripHtml(value: string): string {
     .replace(/\s+/g, ' ').trim();
 }
 export function attr(tag: string, name: string): string {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  const match = tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
   return decodeEntities(match ? (match[1] ?? match[2] ?? match[3] ?? '') : '');
 }
 function metaContent(html: string, name: string): string {
