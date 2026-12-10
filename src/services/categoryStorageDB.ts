@@ -81,7 +81,7 @@ export async function syncCategoriesFromSupabase(includeHidden = false): Promise
           parentCategoryId: row.parent_category_id ? String(row.parent_category_id) : null,
           description: getCategoryDescription(row),
           iconName: String(row.icon || row.icon_name || previous?.iconName || 'Grid2X2'),
-          iconMode: row.icon_mode === 'manual' || previous?.iconMode === 'manual' ? 'manual' : 'auto',
+          iconMode: row.icon_mode === 'manual' || previous?.iconMode === 'manual' ? ('manual' as const) : ('auto' as const),
           seoTitle: String(row.seo_title || row.seoTitle || previous?.seoTitle || `${row.name} – Free Online Tools`),
           seoDescription: String(row.seo_description || row.seoDescription || previous?.seoDescription || getCategoryDescription(row)),
           toolCount: Number(row.tool_count ?? previous?.toolCount ?? 0),
