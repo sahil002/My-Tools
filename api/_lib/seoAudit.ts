@@ -26,7 +26,7 @@ const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_PAGES = 10;
 const MAX_REDIRECTS = 3;
 const PAGE_TIMEOUT_MS = 3000;
-const MAX_LINK_CHECKS = 60;
+const MAX_LINK_CHECKS = 40;
 
 function isPrivateAddress(address: string): boolean {
   const family = net.isIP(address);
@@ -69,7 +69,7 @@ async function resolvePublicAddress(hostname: string): Promise<{ address: string
   return { address: records[0].address, family: records[0].family };
 }
 
-function requestPinned(url: URL, address: { address: string; family: number }, method = 'GET', discardBody = false): Promise<SafeResponse> {
+function requestPinned(url: URL, address: { address: string; family: number }, method = 'GET', discardBody = false, timeoutMs = PAGE_TIMEOUT_MS): Promise<SafeResponse> {
   return new Promise((resolve, reject) => {
     const transport = url.protocol === 'https:' ? https : http;
     const started = Date.now();
@@ -117,13 +117,13 @@ function requestPinned(url: URL, address: { address: string; family: number }, m
         bytes,
       }));
     });
-    request.setTimeout(PAGE_TIMEOUT_MS, () => request.destroy(new Error('Page request timed out.')));
+    request.setTimeout(timeoutMs, () => request.destroy(new Error('Request timed out.')));
     request.on('error', reject);
     request.end();
   });
 }
 
-async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { allowCrossOriginRedirect?: boolean; method?: string; discardBody?: boolean } = {}): Promise<SafeResponse> {
+async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { allowCrossOriginRedirect?: boolean; method?: string; discardBody?: boolean; timeoutMs?: number; maxRedirects?: number } = {}): Promise<SafeResponse> {
   let url: URL;
   try { url = new URL(input); } catch { throw new Error('Enter a valid website URL.'); }
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS websites are supported.');
@@ -131,13 +131,14 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { al
   if (!url.hostname || url.hostname.length > 253) throw new Error('Invalid hostname.');
   const allowedOrigin = url.origin;
   const redirectChain: string[] = [];
-  for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
+  const redirectLimit = options.maxRedirects ?? MAX_REDIRECTS;
+  for (let redirect = 0; redirect <= redirectLimit; redirect++) {
     if (!options.allowCrossOriginRedirect && url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
     const address = await resolvePublicAddress(url.hostname);
-    const response = await requestPinned(url, address, options.method || 'GET', options.discardBody || false);
+    const response = await requestPinned(url, address, options.method || 'GET', options.discardBody || false, options.timeoutMs || PAGE_TIMEOUT_MS);
     if ([301,302,303,307,308].includes(response.status)) {
       const location = response.headers.location;
-      if (!location || redirect === MAX_REDIRECTS) throw new Error('Website redirected too many times.');
+      if (!location || redirect === redirectLimit) throw new Error('Website redirected too many times.');
       const nextUrl = new URL(location, url);
       redirectChain.push(`${url.toString()} [${response.status}] → ${nextUrl.toString()}`);
       url = nextUrl;
@@ -366,9 +367,9 @@ export async function runWebsiteSeoAudit(
       const [linkUrl, meta] = linkEntries[index];
       const started = Date.now();
       try {
-        let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true });
+        let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true, timeoutMs: 1800, maxRedirects: 2 });
         if (response.status === 405 || response.status === 501) {
-          response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true });
+          response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true, timeoutMs: 1800, maxRedirects: 2 });
         }
         linkResults[index] = {
           url: linkUrl, finalUrl: response.url, status: response.status,
