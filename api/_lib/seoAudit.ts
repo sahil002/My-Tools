@@ -25,9 +25,8 @@ const MAX_PAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_PAGES = 10;
 const MAX_REDIRECTS = 3;
-const PAGE_TIMEOUT_MS = 4000;
-const MAX_LINK_CHECKS = 100;
-const LINK_CHECK_TIMEOUT_MS = 5000;
+const PAGE_TIMEOUT_MS = 3000;
+const MAX_LINK_CHECKS = 60;
 
 function isPrivateAddress(address: string): boolean {
   const family = net.isIP(address);
@@ -355,6 +354,7 @@ export async function runWebsiteSeoAudit(
   if (sitemapBlocked) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
   if (!pages.length) throw new Error('The auditor could not retrieve any HTML pages. Check that the site is publicly accessible.');
 
+  const pageSpeedPromise = getPageSpeed(pages[0].url);
   onProgress({ stage: 'analyzing', message: `Verifying HTTP status for ${discoveredLinks.size} unique links…`, completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
   const linkEntries = [...discoveredLinks.entries()];
   const linkResults: LinkResult[] = new Array(linkEntries.length);
@@ -385,7 +385,7 @@ export async function runWebsiteSeoAudit(
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(6, linkEntries.length) }, () => checkWorker()));
+  await Promise.all(Array.from({ length: Math.min(10, linkEntries.length) }, () => checkWorker()));
   const brokenLinks = linkResults.filter((link) => link.status === 0 || link.status >= 400);
   const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || (link.status >= 300 && link.status < 400));
   for (const link of brokenLinks) {
@@ -398,8 +398,7 @@ export async function runWebsiteSeoAudit(
       url: link.sourcePages[0],
     });
   }
-  const first = pages[0];
-  const pageSpeed = await getPageSpeed(first.url);
+  const pageSpeed = await pageSpeedPromise;
   const weights: Record<AuditIssue['severity'], number> = { critical: 18, high: 10, medium: 5, low: 2, info: 0 };
   const score = Math.max(0, Math.min(100, 100 - issues.reduce((sum, item) => sum + weights[item.severity], 0)));
   const severityCounts = {
