@@ -387,8 +387,8 @@ export async function runWebsiteSeoAudit(
     }
   };
   await Promise.all(Array.from({ length: Math.min(10, linkEntries.length) }, () => checkWorker()));
-  const brokenLinks = linkResults.filter((link) => link.status === 0 || link.status >= 400);
-  const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || (link.status >= 300 && link.status < 400));
+  const brokenLinks = linkResults.filter((link) => ['broken', 'unreachable'].includes(classifyLinkStatus(link.status)));
+  const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || classifyLinkStatus(link.status) === 'redirect');
   for (const link of brokenLinks) {
     const code = link.status >= 500 ? 'broken-link-server-error' : link.status >= 400 ? 'broken-link-client-error' : 'broken-link-unreachable';
     issues.push({
