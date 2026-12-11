@@ -11,7 +11,8 @@ export interface AuditProgress {
   currentUrl?: string;
 }
 
-type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number };
+type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number; redirectChain?: string[] };
+type LinkResult = { url: string; finalUrl: string; status: number; statusText: string; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditIssue = { code: string; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; detail: string; recommendation: string; url?: string };
 type PageResult = {
   url: string; status: number; title: string; description: string; canonical: string;
@@ -25,6 +26,8 @@ const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_PAGES = 10;
 const MAX_REDIRECTS = 3;
 const PAGE_TIMEOUT_MS = 4000;
+const MAX_LINK_CHECKS = 100;
+const LINK_CHECK_TIMEOUT_MS = 5000;
 
 function isPrivateAddress(address: string): boolean {
   const family = net.isIP(address);
@@ -67,7 +70,7 @@ async function resolvePublicAddress(hostname: string): Promise<{ address: string
   return { address: records[0].address, family: records[0].family };
 }
 
-function requestPinned(url: URL, address: { address: string; family: number }): Promise<SafeResponse> {
+function requestPinned(url: URL, address: { address: string; family: number }, method = 'GET', discardBody = false): Promise<SafeResponse> {
   return new Promise((resolve, reject) => {
     const transport = url.protocol === 'https:' ? https : http;
     const started = Date.now();
@@ -76,7 +79,7 @@ function requestPinned(url: URL, address: { address: string; family: number }): 
       hostname: url.hostname,
       port: url.port || (url.protocol === 'https:' ? 443 : 80),
       path: url.pathname + url.search,
-      method: 'GET',
+      method,
       headers: {
         'User-Agent': 'PRBSolver-SEO-Auditor/1.0 (+https://www.prbsolver.com)',
         Accept: 'text/html,application/xhtml+xml,application/xml,text/plain;q=0.9,*/*;q=0.5',
@@ -91,6 +94,12 @@ function requestPinned(url: URL, address: { address: string; family: number }): 
       ...(url.protocol === 'https:' && !net.isIP(url.hostname) ? { servername: url.hostname } : {}),
     };
     const request = transport.request(options, (response) => {
+      if (discardBody || method === 'HEAD') {
+        const result: SafeResponse = { status: response.statusCode || 0, headers: response.headers, body: '', url: url.toString(), bytes: 0 };
+        response.resume();
+        resolve(result);
+        return;
+      }
       const chunks: Buffer[] = [];
       let bytes = 0;
       response.on('data', (chunk: Buffer) => {
@@ -115,26 +124,30 @@ function requestPinned(url: URL, address: { address: string; family: number }): 
   });
 }
 
-async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES): Promise<SafeResponse> {
+async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { allowCrossOriginRedirect?: boolean; method?: string; discardBody?: boolean } = {}): Promise<SafeResponse> {
   let url: URL;
   try { url = new URL(input); } catch { throw new Error('Enter a valid website URL.'); }
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS websites are supported.');
   if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.');
   if (!url.hostname || url.hostname.length > 253) throw new Error('Invalid hostname.');
   const allowedOrigin = url.origin;
+  const redirectChain: string[] = [];
   for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
-    if (url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
+    if (!options.allowCrossOriginRedirect && url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
     const address = await resolvePublicAddress(url.hostname);
-    const response = await requestPinned(url, address);
+    const response = await requestPinned(url, address, options.method || 'GET', options.discardBody || false);
     if ([301,302,303,307,308].includes(response.status)) {
       const location = response.headers.location;
       if (!location || redirect === MAX_REDIRECTS) throw new Error('Website redirected too many times.');
-      url = new URL(location, url);
+      const nextUrl = new URL(location, url);
+      redirectChain.push(`${url.toString()} [${response.status}] → ${nextUrl.toString()}`);
+      url = nextUrl;
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Unsafe redirect target.');
       continue;
     }
     if (response.bytes > maxBytes) throw new Error('Page exceeded the allowed response size.');
-    return response;
+    return { ...response, redirectChain };
+
   }
   throw new Error('Unable to safely retrieve the requested page.');
 }
@@ -273,6 +286,7 @@ export async function runWebsiteSeoAudit(
 
   const queue = [normalizedStart];
   const visited = new Set<string>();
+  const discoveredLinks = new Map<string, { type: 'internal' | 'external'; sourcePages: Set<string> }>();
   const pages: PageResult[] = [];
   const issues: AuditIssue[] = [];
   let totalBytes = 0;
@@ -307,9 +321,13 @@ export async function runWebsiteSeoAudit(
           try {
             const target = new URL(href, current);
             target.hash = '';
-            if (target.origin === origin && ['http:', 'https:'].includes(target.protocol) && !visited.has(target.toString()) && !queue.includes(target.toString())) {
-              queue.push(target.toString());
-            }
+            if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) continue;
+            const targetUrl = target.toString();
+            const type = target.origin === origin ? 'internal' : 'external';
+            const existing = discoveredLinks.get(targetUrl);
+            if (existing) existing.sourcePages.add(current);
+            else if (discoveredLinks.size < MAX_LINK_CHECKS) discoveredLinks.set(targetUrl, { type, sourcePages: new Set([current]) });
+            if (type === 'internal' && !visited.has(targetUrl) && !queue.includes(targetUrl)) queue.push(targetUrl);
           } catch {}
           if (queue.length >= MAX_PAGES * 3) break;
         }
@@ -323,13 +341,56 @@ export async function runWebsiteSeoAudit(
     }
   }
 
-  onProgress({ stage: 'analyzing', message: 'Analyzing technical SEO findings and mobile performance…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
+  onProgress({ stage: 'analyzing', message: 'Analyzing page-level SEO findings…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
   if (!robotsPresent) issues.push({ code: 'robots-missing', severity: 'medium', title: 'robots.txt is missing or unavailable', detail: 'The auditor could not retrieve a valid robots.txt response.', recommendation: 'Publish a robots.txt file with crawl guidance and your canonical sitemap URL.' });
   if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: 'The /sitemap.xml endpoint did not return a valid urlset or sitemapindex.', recommendation: 'Publish a valid XML sitemap containing canonical, indexable URLs.' });
   if (sitemapPresent && !sitemapDeclared) issues.push({ code: 'sitemap-not-declared', severity: 'low', title: 'Sitemap not referenced in robots.txt', detail: 'No Sitemap directive was found in robots.txt.', recommendation: 'Add a Sitemap: https://example.com/sitemap.xml line to robots.txt.' });
   if (sitemapBlocked) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
   if (!pages.length) throw new Error('The auditor could not retrieve any HTML pages. Check that the site is publicly accessible.');
 
+  onProgress({ stage: 'analyzing', message: `Verifying HTTP status for ${discoveredLinks.size} unique links…`, completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
+  const linkEntries = [...discoveredLinks.entries()];
+  const linkResults: LinkResult[] = new Array(linkEntries.length);
+  let nextLinkIndex = 0;
+  const checkWorker = async () => {
+    while (true) {
+      const index = nextLinkIndex++;
+      if (index >= linkEntries.length) return;
+      const [linkUrl, meta] = linkEntries[index];
+      const started = Date.now();
+      try {
+        let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true });
+        if (response.status === 405 || response.status === 501) {
+          response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true });
+        }
+        linkResults[index] = {
+          url: linkUrl, finalUrl: response.url, status: response.status,
+          statusText: response.status >= 200 && response.status < 300 ? 'OK' : response.status >= 300 && response.status < 400 ? 'Redirect' : response.status >= 400 ? 'HTTP error' : 'Unknown',
+          type: meta.type, sourcePages: [...meta.sourcePages], redirectCount: response.redirectChain?.length || 0,
+          redirectChain: response.redirectChain || [], responseTimeMs: Date.now() - started,
+        };
+      } catch (error) {
+        linkResults[index] = {
+          url: linkUrl, finalUrl: linkUrl, status: 0, statusText: 'Unreachable', type: meta.type,
+          sourcePages: [...meta.sourcePages], redirectCount: 0, redirectChain: [], responseTimeMs: Date.now() - started,
+          error: error instanceof Error ? error.message : 'Request failed or timed out.',
+        };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, linkEntries.length) }, () => checkWorker()));
+  const brokenLinks = linkResults.filter((link) => link.status === 0 || link.status >= 400);
+  const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || (link.status >= 300 && link.status < 400));
+  for (const link of brokenLinks) {
+    const code = link.status >= 500 ? 'broken-link-server-error' : link.status >= 400 ? 'broken-link-client-error' : 'broken-link-unreachable';
+    issues.push({
+      code, severity: link.status >= 500 || link.status === 0 ? 'high' : 'medium',
+      title: link.status ? `Broken ${link.type} link (HTTP ${link.status})` : `Unreachable ${link.type} link`,
+      detail: `${link.url}${link.error ? ` · ${link.error}` : ''} · linked from ${link.sourcePages.length} audited page(s).`,
+      recommendation: 'Update the destination URL, restore the target page, or remove the dead link. Verify the destination manually if the host blocks automated requests.',
+      url: link.sourcePages[0],
+    });
+  }
   const first = pages[0];
   const pageSpeed = await getPageSpeed(first.url);
   const weights: Record<AuditIssue['severity'], number> = { critical: 18, high: 10, medium: 5, low: 2, info: 0 };
@@ -346,7 +407,12 @@ export async function runWebsiteSeoAudit(
     auditedAt: new Date().toISOString(),
     score,
     grade: score >= 90 ? 'Excellent' : score >= 75 ? 'Good' : score >= 55 ? 'Needs work' : 'Poor',
-    summary: { pagesCrawled: pages.length, totalBytes, robotsPresent, sitemapPresent, robotsStatus, sitemapStatus, severityCounts },
+    summary: { pagesCrawled: pages.length, totalBytes, robotsPresent, sitemapPresent, robotsStatus, sitemapStatus, severityCounts,
+      linksChecked: linkResults.length, brokenLinks: brokenLinks.length, redirectedLinks: redirectedLinks.length,
+      internalLinksChecked: linkResults.filter((link) => link.type === 'internal').length,
+      externalLinksChecked: linkResults.filter((link) => link.type === 'external').length,
+      linkCheckLimit: MAX_LINK_CHECKS },
+    links: linkResults,
     issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
     pages,
     pageSpeed,
