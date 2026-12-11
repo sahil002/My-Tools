@@ -228,7 +228,7 @@ export default function WebsiteSeoAuditorModule() {
           <div className="relative flex-1"><Globe2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9D95B3]"/><input id="seo-audit-url" type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com" className="h-12 w-full rounded-xl border border-[#DDD6FE] bg-[#FAF9FE] pl-10 pr-3 text-sm outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/10" disabled={running}/></div>
           <button type="submit" disabled={running || !canAudit} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9] disabled:cursor-not-allowed disabled:opacity-50">{running ? <><Loader2 className="h-4 w-4 animate-spin"/> Auditing…</> : <><FileSearch className="h-4 w-4"/> Run free audit</>}</button>
         </form>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#9D95B3]"><span>Up to 10 pages per audit</span><span>Up to 60 unique links checked</span><span>10 MB per page</span><span>50 MB total</span><span>5 audits per IP / day</span></div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#9D95B3]"><span>Up to 10 pages per audit</span><span>Up to 40 unique links checked</span><span>10 MB per page</span><span>50 MB total</span><span>5 audits per IP / day</span></div>
         {!featuresLoaded && <p className="mt-3 text-xs text-[#9D95B3]">Checking feature availability…</p>}
         {featuresLoaded && !canAudit && <p className="mt-3 flex items-center gap-2 text-xs text-amber-700"><AlertTriangle className="h-4 w-4"/> Audits are currently disabled by the platform administrator.</p>}
       </header>
@@ -312,7 +312,7 @@ export default function WebsiteSeoAuditorModule() {
       </div>}
 
       <section className="grid gap-3 sm:grid-cols-2">
-        <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><h2 className="font-semibold">Free plan</h2><p className="mt-2 text-sm leading-6 text-[#6D6582]">10 pages per audit, up to 60 actual HTTP link checks, technical SEO, mobile PageSpeed lab signals, page-by-page findings and PDF export. Five audits per IP per day during beta.</p></article>
+        <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><h2 className="font-semibold">Free plan</h2><p className="mt-2 text-sm leading-6 text-[#6D6582]">10 pages per audit, up to 40 actual HTTP link checks, technical SEO, mobile PageSpeed lab signals, page-by-page findings and PDF export. Five audits per IP per day during beta.</p></article>
         <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><div className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-[#7C3AED]"/><h2 className="font-semibold">Advanced features coming later</h2></div><p className="mt-2 text-sm leading-6 text-[#6D6582]">Audit history, scheduled monitoring, extended crawl capacity, competitor comparison and white-label reports are reserved for a future paid tier. Billing is not active and these features remain locked.</p></article>
       </section>
     </div>
