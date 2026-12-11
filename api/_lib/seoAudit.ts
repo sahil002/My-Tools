@@ -152,6 +152,13 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { al
   throw new Error('Unable to safely retrieve the requested page.');
 }
 
+export function classifyLinkStatus(status: number): 'ok' | 'redirect' | 'broken' | 'unreachable' {
+  if (!Number.isFinite(status) || status <= 0) return 'unreachable';
+  if (status >= 400) return 'broken';
+  if (status >= 300) return 'redirect';
+  return 'ok';
+}
+
 function decodeEntities(value: string): string {
   return value.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
@@ -378,7 +385,7 @@ export async function runWebsiteSeoAudit(
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, linkEntries.length) }, () => checkWorker()));
+  await Promise.all(Array.from({ length: Math.min(6, linkEntries.length) }, () => checkWorker()));
   const brokenLinks = linkResults.filter((link) => link.status === 0 || link.status >= 400);
   const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || (link.status >= 300 && link.status < 400));
   for (const link of brokenLinks) {
