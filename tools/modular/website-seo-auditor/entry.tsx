@@ -44,6 +44,7 @@ function createReportPdf(result: AuditResult): Blob {
     'Website: ' + result.auditedUrl,
     'Audited: ' + new Date(result.auditedAt).toLocaleString(),
     'SEO Health Score: ' + result.score + '/100 (' + result.grade + ')',
+    ...(result.scoreBreakdown ? ['Score deductions — page findings: ' + result.scoreBreakdown.pagePenalty + ' | site-wide: ' + result.scoreBreakdown.sitePenalty + ' | broken links: ' + result.scoreBreakdown.brokenLinkPenalty, 'Scoring: ' + result.scoreBreakdown.note] : []),
     '',
     'SUMMARY',
     'Pages crawled: ' + result.summary.pagesCrawled,
@@ -60,6 +61,7 @@ function createReportPdf(result: AuditResult): Blob {
     result.pageSpeed.available
       ? 'PageSpeed score: ' + (result.pageSpeed.performanceScore ?? 'N/A') + '/100'
       : (result.pageSpeed.error || 'PageSpeed metrics unavailable'),
+    'PageSpeed API status: ' + (result.pageSpeed.statusCode ? 'HTTP ' + result.pageSpeed.statusCode : 'No HTTP status received'),
     'LCP: ' + (result.pageSpeed.metrics?.lcpMs == null ? 'N/A' : Math.round(result.pageSpeed.metrics.lcpMs) + ' ms'),
     'CLS: ' + (result.pageSpeed.metrics?.cls == null ? 'N/A' : result.pageSpeed.metrics.cls.toFixed(3)),
     'INP: ' + (result.pageSpeed.metrics?.inpMs == null ? 'N/A' : Math.round(result.pageSpeed.metrics.inpMs) + ' ms'),
@@ -248,7 +250,7 @@ export default function WebsiteSeoAuditorModule() {
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Website health score</p><div className={`mt-2 text-4xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="text-base text-[#9D95B3]">/100</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.grade}</p><details className="mt-2 text-[10px] leading-4 text-[#6D6582]"><summary className="cursor-pointer font-semibold text-[#7C3AED]">How is this score calculated?</summary><p className="mt-2">Page findings: −{result.scoreBreakdown?.pagePenalty ?? "—"} · Site-wide findings: −{result.scoreBreakdown?.sitePenalty ?? "—"} · Broken links: −{result.scoreBreakdown?.brokenLinkPenalty ?? "—"}.</p><p className="mt-1">{result.scoreBreakdown?.note || "Findings are weighted by severity and page coverage. Unavailable PageSpeed data is excluded."}</p></details></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Pages crawled</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.summary.pagesCrawled}</div><p className="mt-1 text-xs text-[#6D6582]">Maximum 10 in free beta</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Critical &amp; high issues</p><div className="mt-2 text-4xl font-bold tabular-nums text-red-600">{(issueCounts?.critical || 0) + (issueCounts?.high || 0)}</div><p className="mt-1 text-xs text-[#6D6582]">Prioritize these first</p></article>
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights' : 'Metrics unavailable'}</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights' : (result.pageSpeed.statusCode ? 'HTTP ' + result.pageSpeed.statusCode + ' · metrics unavailable' : 'Metrics unavailable')}</p></article>
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -270,8 +272,8 @@ export default function WebsiteSeoAuditorModule() {
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Technical checks</h2><CheckCircle2 className="h-5 w-5 text-[#7C3AED]"/></div>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">robots.txt</p><p className={`mt-1 text-sm font-semibold ${result.summary.robotsPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.robotsPresent ? 'Available' : 'Missing'}</p></div>
-              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">XML sitemap</p><p className={`mt-1 text-sm font-semibold ${result.summary.sitemapPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.sitemapPresent ? 'Available' : 'Missing'}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">robots.txt</p><p className={`mt-1 text-sm font-semibold ${result.summary.robotsPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.robotsPresent ? 'Available' : 'Missing'}</p><p className="mt-1 text-[10px] text-[#6D6582]">{result.summary.robotsStatus ? 'HTTP ' + result.summary.robotsStatus : 'No response received'}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">XML sitemap</p><p className={`mt-1 text-sm font-semibold ${result.summary.sitemapPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.sitemapPresent ? 'Available' : 'Missing'}</p><p className="mt-1 text-[10px] text-[#6D6582]">{result.summary.sitemapStatus ? 'Response: HTTP ' + result.summary.sitemapStatus : 'No valid sitemap response'}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">Total transferred</p><p className="mt-1 text-sm font-semibold">{formatBytes(result.summary.totalBytes)}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">Audited at</p><p className="mt-1 text-sm font-semibold">{new Date(result.auditedAt).toLocaleTimeString()}</p></div>
             </div>
@@ -285,7 +287,7 @@ export default function WebsiteSeoAuditorModule() {
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">FCP</p><p className="mt-1 text-lg font-semibold">{formatMs(result.pageSpeed.metrics?.fcpMs)}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">TBT</p><p className="mt-1 text-lg font-semibold">{formatMs(result.pageSpeed.metrics?.tbtMs)}</p></div>
             </div> : <p className="mt-4 text-sm text-[#6D6582]">{result.pageSpeed.error || 'PageSpeed Insights did not return lab metrics.'}</p>}
-            <p className="mt-3 text-[10px] text-[#9D95B3]">Lighthouse lab measurements; these are not field Core Web Vitals from real visitors. A PageSpeed HTTP error is returned by Google's measurement API, not necessarily by the audited website.</p>
+            <p className="mt-3 text-[10px] text-[#9D95B3]">Lighthouse lab measurements; these are not field Core Web Vitals from real visitors. A PageSpeed HTTP error (for example, 429 Too Many Requests) comes from Google's measurement API, not your website. Unavailable measurements do not reduce the SEO health score.</p>
           </article>
         </section>
 
@@ -304,6 +306,17 @@ export default function WebsiteSeoAuditorModule() {
         </section>
 
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
+        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
+          <h2 className="font-semibold">HTTP status code guide</h2>
+          <p className="mt-1 text-xs leading-5 text-[#6D6582]">Each HTTP code is the response returned by the server for that exact page or link. It tells you what a visitor, browser or search crawler received.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl bg-emerald-50 p-3"><p className="text-sm font-bold text-emerald-800">2xx · Success</p><p className="mt-1 text-[11px] leading-4 text-emerald-900">The request worked. 200 OK means the page or resource was served successfully.</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><p className="text-sm font-bold text-amber-800">3xx · Redirect</p><p className="mt-1 text-[11px] leading-4 text-amber-900">The URL points elsewhere. 301 is a permanent move; 302 is temporary.</p></div>
+            <div className="rounded-xl bg-orange-50 p-3"><p className="text-sm font-bold text-orange-800">4xx · Request / access</p><p className="mt-1 text-[11px] leading-4 text-orange-900">The URL or access was rejected. 404 means not found; 403 means forbidden; 429 means rate limited.</p></div>
+            <div className="rounded-xl bg-red-50 p-3"><p className="text-sm font-bold text-red-800">5xx · Server error</p><p className="mt-1 text-[11px] leading-4 text-red-900">The website or upstream server failed. 500 is an internal error; 503 means temporarily unavailable.</p></div>
+          </div>
+          <p className="mt-3 text-[10px] leading-4 text-[#9D95B3]">Not every 4xx is a confirmed broken page: 401/403 may be intentional access control, 429 may be temporary rate limiting, and 418 is often a custom/test response. Check the explanation beside each result.</p>
+        </section>
           <h2 className="font-semibold">Page-by-page results</h2>
           <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
             <thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Page</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Content type</th><th className="px-3 py-3 font-semibold">H1</th><th className="px-3 py-3 font-semibold">Images missing alt</th><th className="px-3 py-3 font-semibold">Load time</th><th className="px-3 py-3 font-semibold">Issues</th></tr></thead>
