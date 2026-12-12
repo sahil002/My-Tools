@@ -259,11 +259,16 @@ function metaContent(html: string, name: string): string {
 }
 function addIssue(issues: AuditIssue[], issue: AuditIssue) { issues.push(issue); }
 
+export function isHtmlResponse(contentTypeValue: string, body: string): boolean {
+  const contentType = String(contentTypeValue || '').split(';')[0].trim().toLowerCase();
+  return contentType ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType) : /<html\b|<!doctype\s+html/i.test(body);
+}
+
 function analyzePage(url: string, response: SafeResponse): PageResult {
   const html = response.body;
   const pageIssues: AuditIssue[] = [];
   const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-  const isHtml = contentType ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType) : /<html\b|<!doctype\s+html/i.test(html);
+  const isHtml = isHtmlResponse(contentType, html);
   if (response.status >= 400) {
     const severity = classifyPageStatusSeverity(response.status);
     addIssue(pageIssues, {
@@ -455,9 +460,7 @@ export async function runWebsiteSeoAudit(
         continue;
       }
       const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-      const htmlResponse = contentType
-        ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType)
-        : /<html\b|<!doctype\s+html/i.test(response.body);
+      const htmlResponse = isHtmlResponse(contentType, response.body);
       if (!htmlResponse) {
         if (current === normalizedStart) throw new Error(`The supplied URL returned ${contentType || 'a non-HTML response'}, not an HTML page. Enter the URL of a public HTML page to run a website audit.`);
         continue;
