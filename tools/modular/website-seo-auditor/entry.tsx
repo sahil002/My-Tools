@@ -16,7 +16,7 @@ type AuditResult = {
   success: boolean; auditedUrl: string; auditedAt: string; score: number; grade: string;
   scoreBreakdown?: { pagePenalty: number; sitePenalty: number; brokenLinkPenalty: number; note: string };
   summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; unreachableLinks: number; redirectedLinks: number; redirectChains: number; redirectLoops: number; permanentRedirects: number; temporaryRedirects: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
-  issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[]; sitemapAnalysis?: any;
+  issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[]; sitemapAnalysis?: any; robotsAnalysis?: any;
   pageSpeed: { available: boolean; statusCode?: number; retryable?: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
   disclaimer: string;
 };
@@ -67,6 +67,16 @@ function createReportPdf(result: AuditResult): Blob {
     ]),
     'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.robotsStatus || 'N/A'),
     'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.sitemapStatus || 'N/A'),
+    ...(result.robotsAnalysis ? [
+      '',
+      'ADVANCED ROBOTS.TXT ANALYSIS',
+      'HTTP status: ' + (result.robotsAnalysis.summary.status || 'N/A') + ' | Groups: ' + result.robotsAnalysis.summary.groups + ' | User agents: ' + result.robotsAnalysis.summary.userAgents,
+      'Allow rules: ' + result.robotsAnalysis.summary.allowRules + ' | Disallow rules: ' + result.robotsAnalysis.summary.disallowRules,
+      'Checked URLs blocked: ' + result.robotsAnalysis.summary.blockedUrls + ' | Allowed: ' + result.robotsAnalysis.summary.allowedUrls,
+      'Sitemap directives: ' + result.robotsAnalysis.summary.sitemapDirectives + ' | Crawl-delay directives: ' + result.robotsAnalysis.summary.crawlDelayDirectives,
+      ...result.robotsAnalysis.groups.flatMap((group: any) => ['USER-AGENT: ' + group.agents.join(', '), ...group.rules.map((rule: any) => '  ' + rule.type.toUpperCase() + ': ' + rule.path + ' (line ' + rule.line + ')'), ...(group.crawlDelay == null ? [] : ['  CRAWL-DELAY: ' + group.crawlDelay + ' seconds'])]),
+      ...result.robotsAnalysis.evaluations.filter((item: any) => item.agent === 'PRBSolver-SEO-Auditor').map((item: any) => (item.allowed ? 'ALLOWED ' : 'BLOCKED ') + item.path + (item.matchedRule ? ' by ' + item.matchedRule.type + ': ' + item.matchedRule.path : '')),
+    ] : []),
     ...(result.sitemapAnalysis ? [
       '',
       'ADVANCED SITEMAP ANALYSIS',
@@ -471,6 +481,47 @@ export default function WebsiteSeoAuditorModule() {
             </div>
             {result.sitemapAnalysis.summary.truncated && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-[11px] leading-5 text-amber-800">This sitemap is larger than the free audit safety limits. The report shows the inspected portion only; it does not claim a complete scan.</p>}
           </> : <p className="mt-3 text-xs text-[#6D6582]">Advanced sitemap details were not returned by this audit.</p>}
+        </section>
+
+        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 className="font-semibold">Advanced robots.txt Analysis</h2><p className="mt-1 text-xs text-[#6D6582]">User-agent groups, Allow/Disallow rules, wildcard matching, blocked paths and sitemap directives.</p></div>
+            <span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[10px] font-semibold text-[#6D28D9]">{result.robotsAnalysis?.summary?.groups || 0} rule group(s)</span>
+          </div>
+          {result.robotsAnalysis ? <>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">HTTP status</p><p className="mt-1 text-lg font-bold text-[#1E1035]">{result.robotsAnalysis.summary.status || 'N/A'}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">User-agent groups</p><p className="mt-1 text-lg font-bold text-[#1E1035]">{result.robotsAnalysis.summary.groups}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Allow rules</p><p className="mt-1 text-lg font-bold text-emerald-700">{result.robotsAnalysis.summary.allowRules}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Disallow rules</p><p className="mt-1 text-lg font-bold text-red-600">{result.robotsAnalysis.summary.disallowRules}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Blocked URLs</p><p className="mt-1 text-lg font-bold text-amber-700">{result.robotsAnalysis.summary.blockedUrls}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Sitemap lines</p><p className="mt-1 text-lg font-bold text-[#1E1035]">{result.robotsAnalysis.summary.sitemapDirectives}</p></div>
+            </div>
+            <div className="mt-5">
+              <h3 className="text-xs font-semibold text-[#1E1035]">Parsed crawl rules</h3>
+              <div className="mt-2 space-y-3">
+                {result.robotsAnalysis.groups.map((group: any, index: number) => <article key={group.lineStart + '-' + index} className="rounded-xl border border-[#EDE9FE] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-[#1E1035]">User-agent: {group.agents.join(', ')}</p><span className="text-[10px] text-[#9D95B3]">Starts at line {group.lineStart}</span></div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {group.rules.map((rule: any) => <div key={rule.line + '-' + rule.type + '-' + rule.path} className="flex min-w-0 items-start gap-2 rounded-lg bg-[#FAF9FE] p-2">
+                      <span className={rule.type === 'allow' ? 'rounded bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700' : 'rounded bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700'}>{rule.type.toUpperCase()}</span>
+                      <code className="break-all text-[11px] text-[#1E1035]">{rule.path}</code><span className="ml-auto shrink-0 text-[10px] text-[#9D95B3]">L{rule.line}</span>
+                    </div>)}
+                    {!group.rules.length && <p className="text-[11px] text-[#6D6582]">No path rules in this group.</p>}
+                  </div>
+                  {group.crawlDelay != null && <p className="mt-2 text-[10px] text-[#6D6582]">Crawl-delay: {group.crawlDelay} second(s) · Googlebot does not support this directive.</p>}
+                </article>)}
+                {!result.robotsAnalysis.groups.length && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">No valid user-agent groups were parsed from robots.txt.</p>}
+              </div>
+            </div>
+            <div className="mt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-semibold text-[#1E1035]">Important URL access checks</h3><span className="text-[10px] text-[#9D95B3]">Compared for PRBSolver crawler, Googlebot and Bingbot</span></div>
+              <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[780px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-2">Path</th><th className="px-3 py-2">Crawler</th><th className="px-3 py-2">Access</th><th className="px-3 py-2">Matched rule</th><th className="px-3 py-2">Reason</th></tr></thead><tbody>{result.robotsAnalysis.evaluations.map((item: any, index: number) => <tr key={item.url + '-' + item.agent + '-' + index} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[300px] break-all px-3 py-3">{item.path}</td><td className="px-3 py-3">{item.agent}</td><td className="px-3 py-3"><span className={item.allowed ? 'font-semibold text-emerald-700' : 'font-semibold text-red-600'}>{item.allowed ? 'Allowed' : 'Blocked'}</span></td><td className="max-w-[220px] break-all px-3 py-3">{item.matchedRule ? item.matchedRule.type.toUpperCase() + ': ' + item.matchedRule.path + ' · L' + item.matchedRule.line : 'No matching rule'}</td><td className="max-w-[260px] whitespace-normal px-3 py-3 text-[10px] text-[#6D6582]">{item.reason}</td></tr>)}</tbody></table></div>
+              {!result.robotsAnalysis.evaluations.length && <p className="mt-2 rounded-lg bg-[#FAF9FE] p-3 text-xs text-[#6D6582]">No candidate URLs were available for rule matching.</p>}
+            </div>
+            {result.robotsAnalysis.sitemapDirectives.length > 0 && <div className="mt-4 rounded-xl bg-[#FAF9FE] p-3"><h3 className="text-xs font-semibold text-[#1E1035]">Sitemap directives</h3><ul className="mt-2 space-y-1">{result.robotsAnalysis.sitemapDirectives.map((item: string) => <li key={item} className="break-all text-[11px] text-[#7C3AED]">{item}</li>)}</ul></div>}
+            {result.robotsAnalysis.summary.analysisTruncated && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800">Only the first 512 KB was analyzed. Remaining directives were not inspected.</p>}
+          </> : <p className="mt-3 text-xs text-[#6D6582]">Robots.txt analysis was not returned by this audit.</p>}
         </section>
 
         <section className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
