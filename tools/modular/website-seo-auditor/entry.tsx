@@ -57,11 +57,11 @@ function createReportPdf(result: AuditResult): Blob {
     ...result.links.filter((link) => link.statusCategory === 'info').slice(0, 20).flatMap((link) => ['INFORMATIONAL HTTP ' + link.status, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     'REDIRECT ANALYSIS',
     'Redirected URLs: ' + result.summary.redirectedLinks + ' | Chains (2+ hops): ' + result.summary.redirectChains + ' | Loops: ' + result.summary.redirectLoops,
-    'Permanent first hops: ' + result.summary.permanentRedirects + ' | Temporary first hops: ' + result.summary.temporaryRedirects,
+    'Permanent redirect hops: ' + result.summary.permanentRedirects + ' | Temporary redirect hops: ' + result.summary.temporaryRedirects,
     ...result.links.filter((link) => link.redirectCount > 0 || link.redirectLoop || link.redirectLimitReached).slice(0, 35).flatMap((link) => [
       'REDIRECT ' + link.redirectType.toUpperCase() + ' | ' + link.redirectCount + ' hop(s) | ' + link.url,
       ...link.redirectHops.map((hop, index) => '   ' + (index + 1) + '. HTTP ' + hop.status + ' (' + hop.type + ') ' + hop.from + ' -> ' + hop.to + ' | ' + hop.responseTimeMs + ' ms'),
-      '   Final destination: ' + link.finalUrl + ' | HTTP ' + link.status,
+      '   Final destination: ' + link.finalUrl + ' | ' + (link.redirectLoop || link.redirectLimitReached ? 'HTTP status not verified' : 'HTTP ' + link.status),
       '   ' + (link.redirectLoop ? 'REDIRECT LOOP' : link.redirectLimitReached ? 'REDIRECT LIMIT REACHED — final destination unverified' : 'Final destination status: ' + link.statusText),
       '   Source page: ' + link.sourcePages[0],
     ]),
@@ -418,7 +418,7 @@ export default function WebsiteSeoAuditorModule() {
               <p className="mt-2 break-all text-xs font-semibold text-[#1E1035]">{link.url}</p>
               <ol className="mt-3 space-y-2 border-l-2 border-[#DDD6FE] pl-4">
                 {link.redirectHops.map((hop, index) => <li key={index} className="relative text-[11px] leading-5 text-[#6D6582]"><span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-[#7C3AED]"></span><span className="font-bold text-[#1E1035]">Hop {index + 1} · HTTP {hop.status}</span><span className="ml-2 rounded bg-[#F5F3FF] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#6D28D9]">{hop.type}</span><p className="mt-1 break-all">{hop.from}</p><p className="break-all text-[#7C3AED]">↓ {hop.to}</p><p className="text-[10px] text-[#9D95B3]">{hop.responseTimeMs} ms</p></li>)}
-                <li className="relative text-[11px] leading-5"><span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-emerald-500"></span><span className="font-bold text-[#1E1035]">Final destination · HTTP {link.status || 'N/A'}</span><p className="mt-1 break-all text-[#7C3AED]">{link.finalUrl}</p><p className="text-[10px] text-[#6D6582]">{link.statusExplanation}</p></li>
+                <li className="relative text-[11px] leading-5"><span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-emerald-500"></span><span className="font-bold text-[#1E1035]">{link.redirectLoop || link.redirectLimitReached ? 'Next destination · Not verified' : 'Final destination · HTTP ' + (link.status || 'N/A')}</span><p className="mt-1 break-all text-[#7C3AED]">{link.finalUrl}</p><p className="text-[10px] text-[#6D6582]">{link.redirectLoop || link.redirectLimitReached ? 'The chain did not reach a verified final response.' : link.statusExplanation}</p></li>
               </ol>
               {link.error && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[10px] leading-4 text-amber-800">{link.error}</p>}
               <p className="mt-2 text-[10px] text-[#9D95B3]">Found on {link.sourcePages.length} page(s) · Total check time {formatMs(link.responseTimeMs)}</p>
