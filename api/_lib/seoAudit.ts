@@ -2,6 +2,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
+import { analyzeSitemap } from './sitemapAnalysis';
 
 export interface AuditProgress {
   stage: 'validating' | 'connecting' | 'crawling' | 'analyzing' | 'complete';
@@ -432,29 +433,9 @@ export async function runWebsiteSeoAudit(
   const robotsResult = await safeFetch(new URL('/robots.txt', origin).toString()).catch(() => null);
   const robotsText = robotsResult?.body || '';
   const robotsPresent = Boolean(robotsResult && robotsResult.status >= 200 && robotsResult.status < 400);
-  const sitemapCandidates = [
-    ...[...robotsText.matchAll(/^\s*Sitemap:\s*(https?:\/\/\S+)/gim)].map((match) => match[1].trim()),
-    new URL('/sitemap.xml', origin).toString(),
-    new URL('/sitemap_index.xml', origin).toString(),
-    new URL('/sitemap-index.xml', origin).toString(),
-    new URL('/wp-sitemap.xml', origin).toString(),
-  ];
-  let sitemapResult: SafeResponse | null = null;
-  let sitemapUrl = '';
-  const seenSitemaps = new Set<string>();
-  for (const candidate of sitemapCandidates) {
-    if (seenSitemaps.has(candidate)) continue;
-    seenSitemaps.add(candidate);
-    const response = await safeFetch(candidate).catch(() => null);
-    if (response && response.status >= 200 && response.status < 300 && /<(?:urlset|sitemapindex)\b/i.test(response.body)) {
-      sitemapResult = response;
-      sitemapUrl = candidate;
-      break;
-    }
-    if (!sitemapResult && response) sitemapResult = response;
-  }
-  const sitemapText = sitemapResult?.body || '';
-  const sitemapPresent = Boolean(sitemapResult && sitemapResult.status >= 200 && sitemapResult.status < 300 && /<(?:urlset|sitemapindex)\b/i.test(sitemapText));
+  const sitemapAnalysis = await analyzeSitemap(origin, robotsText, safeFetch);
+  const sitemapPresent = sitemapAnalysis.files.some((file) => file.status >= 200 && file.status < 300 && file.kind !== 'unknown' && !file.error);
+  const sitemapUrl = sitemapAnalysis.files.find((file) => file.status >= 200 && file.status < 300 && file.kind !== 'unknown' && !file.error)?.url || '';
   const sitemapBlocked = /^\s*User-agent:\s*\*[^\n]*\n(?:[^\n]*\n)*?\s*Disallow:\s*\/\s*$/im.test(robotsText);
   const sitemapDeclared = /^\s*Sitemap:\s*https?:\/\//im.test(robotsText);
 
@@ -467,7 +448,7 @@ export async function runWebsiteSeoAudit(
   let crawlAttempts = 0;
   const maxCrawlAttempts = MAX_PAGES * 4;
   let robotsStatus = robotsResult?.status ?? 0;
-  let sitemapStatus = sitemapResult?.status ?? 0;
+  let sitemapStatus = sitemapAnalysis.files[0]?.status ?? 0;
 
   while (queue.length && pages.length < MAX_PAGES && crawlAttempts < maxCrawlAttempts && totalBytes < MAX_TOTAL_BYTES) {
     const current = queue.shift()!;
@@ -529,8 +510,9 @@ export async function runWebsiteSeoAudit(
 
   onProgress({ stage: 'analyzing', message: 'Analyzing page-level SEO findings…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
   if (!robotsPresent) issues.push({ code: 'robots-missing', severity: 'medium', title: 'robots.txt is missing or unavailable', detail: robotsStatus ? `robots.txt returned HTTP ${robotsStatus} — ${explainHttpStatus(robotsStatus)}` : 'No HTTP response was received for robots.txt; the request may have timed out or been blocked.', recommendation: 'Publish a publicly accessible robots.txt file with crawl guidance and your canonical sitemap URL.' });
-  if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: sitemapResult ? `The sitemap check received HTTP ${sitemapStatus} — ${explainHttpStatus(sitemapStatus)} The response did not contain a valid XML urlset or sitemapindex.` : 'No HTTP response was received from the sitemap locations checked; the requests may have timed out or been blocked.', recommendation: 'Publish a valid XML sitemap (urlset or sitemapindex) at a common sitemap path or declare its full URL in robots.txt.' });
-  if (sitemapPresent && !sitemapDeclared) issues.push({ code: 'sitemap-not-declared', severity: 'low', title: 'Sitemap not referenced in robots.txt', detail: 'No Sitemap directive was found in robots.txt.', recommendation: 'Add a Sitemap: https://example.com/sitemap.xml line to robots.txt.' });
+  if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: sitemapAnalysis.files.length ? 'Sitemap locations were found, but none returned a valid, complete XML urlset or sitemapindex.' : 'No valid sitemap was found at the locations declared in robots.txt or the common sitemap paths checked.', recommendation: 'Publish a valid XML sitemap and ensure it returns HTTP 200 with a urlset or sitemapindex root element.' });
+  if (sitemapPresent && !sitemapDeclared) issues.push({ code: 'sitemap-not-declared', severity: 'low', title: 'Sitemap not referenced in robots.txt', detail: 'No Sitemap directive was found in robots.txt.', recommendation: 'Add a Sitemap: https://www.example.com/sitemap.xml line to robots.txt.' });
+  issues.push(...sitemapAnalysis.issues);
   if (sitemapBlocked) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
   if (!pages.length) throw new Error('The auditor could not retrieve any HTML pages. Check that the site is publicly accessible.');
 
@@ -649,6 +631,7 @@ export async function runWebsiteSeoAudit(
       internalLinksChecked: linkResults.filter((link) => link.type === 'internal').length,
       externalLinksChecked: linkResults.filter((link) => link.type === 'external').length,
       linkCheckLimit: MAX_LINK_CHECKS, redirectChains: linkResults.filter((link) => link.redirectCount > 1).length, redirectLoops: linkResults.filter((link) => link.redirectLoop).length, permanentRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'permanent').length, 0), temporaryRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'temporary' || hop.type === 'see-other').length, 0) },
+    sitemapAnalysis,
     links: linkResults,
     issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
     pages,
