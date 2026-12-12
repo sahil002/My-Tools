@@ -280,7 +280,7 @@ async function getPageSpeed(url: string) {
     endpoint.searchParams.set('strategy', 'mobile');
     endpoint.searchParams.append('category', 'performance');
     const response = await fetch(endpoint, { signal: controller.signal, headers: { Accept: 'application/json' } });
-    if (!response.ok) return { available: false, error: `PageSpeed Insights returned HTTP ${response.status}.` };
+    if (!response.ok) return { available: false, statusCode: response.status, retryable: response.status === 429 || response.status >= 500, error: response.status === 429 ? 'HTTP 429 — Too Many Requests. Google PageSpeed Insights is rate-limiting this audit right now. This is a measurement-service limit, not an error on your website. Retry later; the technical SEO score does not include unavailable PageSpeed data.' : `HTTP ${response.status} — PageSpeed Insights could not complete the measurement. This does not mean your website returned this status. The technical SEO audit is still valid.` };
     const json: any = await response.json();
     const audits = json?.lighthouseResult?.audits || {};
     const metrics = {
@@ -298,7 +298,7 @@ async function getPageSpeed(url: string) {
       source: 'Google PageSpeed Insights · mobile lab data',
     };
   } catch {
-    return { available: false, error: 'PageSpeed Insights was unavailable or timed out. The technical SEO audit is still complete.' };
+    return { available: false, retryable: true, error: 'PageSpeed Insights did not respond before the timeout or could not be reached. This does not mean your website is down; the technical SEO audit is still complete.' };
   } finally { clearTimeout(timer); }
 }
 
@@ -319,7 +319,7 @@ export async function runWebsiteSeoAudit(
   const robotsText = robotsResult?.body || '';
   const robotsPresent = Boolean(robotsResult && robotsResult.status >= 200 && robotsResult.status < 400);
   const sitemapCandidates = [
-    ...[...robotsText.matchAll(/^\\s*Sitemap:\\s*(https?:\\/\\/\\S+)/gim)].map((match) => match[1].trim()),
+    ...[...robotsText.matchAll(/^\s*Sitemap:\s*(https?:\/\/\S+)/gim)].map((match) => match[1].trim()),
     new URL('/sitemap.xml', origin).toString(),
     new URL('/sitemap_index.xml', origin).toString(),
     new URL('/sitemap-index.xml', origin).toString(),
@@ -332,7 +332,7 @@ export async function runWebsiteSeoAudit(
     if (seenSitemaps.has(candidate)) continue;
     seenSitemaps.add(candidate);
     const response = await safeFetch(candidate).catch(() => null);
-    if (response && response.status >= 200 && response.status < 300 && /<(?:urlset|sitemapindex)\\b/i.test(response.body)) {
+    if (response && response.status >= 200 && response.status < 300 && /<(?:urlset|sitemapindex)\b/i.test(response.body)) {
       sitemapResult = response;
       sitemapUrl = candidate;
       break;
@@ -340,9 +340,9 @@ export async function runWebsiteSeoAudit(
     if (!sitemapResult && response) sitemapResult = response;
   }
   const sitemapText = sitemapResult?.body || '';
-  const sitemapPresent = Boolean(sitemapResult && sitemapResult.status >= 200 && sitemapResult.status < 300 && /<(?:urlset|sitemapindex)\\b/i.test(sitemapText));
-  const sitemapBlocked = /^\\s*User-agent:\\s*\\*[^\\n]*\\n(?:[^\\n]*\\n)*?\\s*Disallow:\\s*\\/\\s*$/im.test(robotsText);
-  const sitemapDeclared = /^\\s*Sitemap:\\s*https?:\\/\\//im.test(robotsText);
+  const sitemapPresent = Boolean(sitemapResult && sitemapResult.status >= 200 && sitemapResult.status < 300 && /<(?:urlset|sitemapindex)\b/i.test(sitemapText));
+  const sitemapBlocked = /^\s*User-agent:\s*\*[^\n]*\n(?:[^\n]*\n)*?\s*Disallow:\s*\/\s*$/im.test(robotsText);
+  const sitemapDeclared = /^\s*Sitemap:\s*https?:\/\//im.test(robotsText);
 
   const queue = [normalizedStart];
   const visited = new Set<string>();
