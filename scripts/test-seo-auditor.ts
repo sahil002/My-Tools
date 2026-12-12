@@ -5,6 +5,7 @@ import {
   classifyLinkStatus,
   classifyPageStatusSeverity,
   explainHttpStatus,
+  isHtmlResponse,
 } from '../api/_lib/seoAudit';
 
 assert.equal(attr('<meta name="description" content="A useful page">', 'name'), 'description');
@@ -14,6 +15,12 @@ assert.equal(attr('<img alt=logo src=/logo.svg>', 'alt'), 'logo');
 assert.equal(attr('<meta NAME="robots" CONTENT="noindex">', 'content'), 'noindex');
 assert.equal(attr('<meta name="robots">', 'content'), '');
 assert.equal(attr('<meta data-name="robots">', 'name'), '');
+
+assert.equal(isHtmlResponse('text/html; charset=utf-8', '<html><head></head></html>'), true);
+assert.equal(isHtmlResponse('application/xhtml+xml', '<html></html>'), true);
+assert.equal(isHtmlResponse('application/json', '{"ok":true}'), false);
+assert.equal(isHtmlResponse('text/plain', 'plain text'), false);
+assert.equal(isHtmlResponse('', '<!doctype html><html></html>'), true);
 
 assert.equal(classifyLinkStatus(200), 'ok');
 assert.equal(classifyLinkStatus(204), 'ok');
