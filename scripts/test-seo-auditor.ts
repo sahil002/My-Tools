@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { analyzeSitemap } from '../api/_lib/sitemapAnalysis';
+import { analyzeRobotsTxt, evaluateRobotsUrl, isRobotsAllowed, parseRobotsTxt } from '../api/_lib/robotsAnalysis';
 import {
   attr,
   buildCrawlFailureIssue,
@@ -155,4 +156,55 @@ const malformedSitemap = await analyzeSitemap('https://example.com', '', async (
 assert.equal(malformedSitemap.files[0]?.kind, 'unknown');
 assert.ok(malformedSitemap.issues.some((issue) => issue.code === 'sitemap-invalid-xml-root'));
 
-console.log('SEO auditor HTML parsing, HTTP status and health-score tests passed.');
+
+const robotsFixture = [
+  'User-agent: *',
+  'Disallow: /private/',
+  'Disallow: /*.pdf
+,
+  'Allow: /private/public-report.pdf
+,
+  'Crawl-delay: 3',
+  'Sitemap: https://example.com/sitemap.xml',
+  '',
+  'User-agent: Googlebot',
+  'Disallow: /google-only/',
+  'Allow: /google-only/public/',
+  '',
+].join('\\n');
+const parsedRobots = parseRobotsTxt(robotsFixture);
+assert.equal(parsedRobots.groups.length, 2, 'Consecutive directives are grouped under their user-agent');
+assert.equal(parsedRobots.sitemapDirectives[0], 'https://example.com/sitemap.xml');
+assert.equal(parsedRobots.crawlDelayDirectives, 1);
+assert.equal(parsedRobots.wildcardRules, 3);
+assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/private/secret'), false);
+assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/public/'), true, 'Unmatched paths are allowed by default');
+assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/private/public-report.pdf'), true, 'A more specific Allow rule wins a same-prefix Disallow');
+assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/files/guide.pdf'), false, 'Wildcard and end-anchor patterns are applied');
+assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/google-only/page', 'Googlebot'), false, 'Googlebot-specific groups override wildcard groups');
+assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/google-only/page', 'Bingbot'), true, 'Other crawlers fall back to wildcard rules');
+const googleAllowed = evaluateRobotsUrl(parsedRobots.groups, 'https://example.com/google-only/public/page', 'Googlebot');
+assert.equal(googleAllowed.allowed, true, 'Specific Allow can override a broader Disallow');
+assert.equal(googleAllowed.matchedRule?.type, 'allow');
+const robotsReport = analyzeRobotsTxt('https://example.com', 200, robotsFixture, [
+  'https://example.com/private/secret',
+  'https://example.com/public/',
+]);
+assert.equal(robotsReport.summary.blockedUrls, 1);
+assert.equal(robotsReport.summary.allowedUrls, 1);
+assert.equal(robotsReport.summary.sitemapDirectives, 1);
+assert.ok(robotsReport.issues.some((issue) => issue.code === 'robots-crawl-delay'));
+assert.ok(robotsReport.evaluations.some((item) => item.agent === 'Googlebot' && !item.allowed));
+const malformedRobots = parseRobotsTxt('Disallow: /orphan\\nUser-agent: *\\nDisallow: private\\nUnknown-Directive: value\\nDisallow: /dup\\nDisallow: /dup');
+assert.ok(malformedRobots.issues.some((issue) => issue.code === 'robots-directive-without-agent'));
+assert.ok(malformedRobots.issues.some((issue) => issue.code === 'robots-invalid-path-rule'));
+assert.ok(malformedRobots.issues.some((issue) => issue.code === 'robots-unknown-directive'));
+assert.equal(malformedRobots.duplicateRules, 1);
+const blockAllRobots = analyzeRobotsTxt('https://example.com', 200, 'User-agent: *\\nDisallow: /', ['https://example.com/']);
+assert.ok(blockAllRobots.issues.some((issue) => issue.code === 'robots-wildcard-block-all'));
+assert.equal(blockAllRobots.summary.blockedUrls, 1);
+const missingRobots = analyzeRobotsTxt('https://example.com', 404, '', ['https://example.com/']);
+assert.ok(missingRobots.issues.some((issue) => issue.code === 'robots-file-not-found'));
+assert.equal(missingRobots.summary.allowedUrls, 1, 'No robots rules means paths are allowed by default');
+
+console.log('SEO auditor HTML, HTTP, robots.txt and sitemap tests passed.');
