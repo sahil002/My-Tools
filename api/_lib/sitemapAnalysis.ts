@@ -54,9 +54,15 @@ function tagValue(xml: string, name: string): string {
 }
 
 function isValidXmlDocument(xml: string, root: 'urlset' | 'sitemapindex'): boolean {
-  const opening = new RegExp('<(?:[\w.-]+:)?' + root + '\b', 'i');
-  const closing = new RegExp('<\/(?:[\w.-]+:)?' + root + '\s*>', 'i');
-  return opening.test(xml) && closing.test(xml) && !/<(?:url|sitemap)\b[^>]*>[^<]*(?:<loc\b[^>]*>[^<]*$)/i.test(xml);
+  const opening = new RegExp('<(?:[\\w.-]+:)?' + root + '\\b', 'i');
+  const closing = new RegExp('<\\/(?:[\\w.-]+:)?' + root + '\\s*>', 'i');
+  if (!opening.test(xml) || !closing.test(xml)) return false;
+  for (const tag of ['urlset', 'sitemapindex', 'url', 'sitemap', 'loc']) {
+    const openCount = (xml.match(new RegExp('<(?:[\\w.-]+:)?' + tag + '\\b', 'gi')) || []).length;
+    const closeCount = (xml.match(new RegExp('<\\/(?:[\\w.-]+:)?' + tag + '\\s*>', 'gi')) || []).length;
+    if (openCount !== closeCount) return false;
+  }
+  return true;
 }
 
 function normalizeSitemapUrl(raw: string, base: string): string | null {
