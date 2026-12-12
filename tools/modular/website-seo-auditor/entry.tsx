@@ -157,6 +157,7 @@ export default function WebsiteSeoAuditorModule() {
   const [running, setRunning] = useState(false);
   const [features, setFeatures] = useState<FeatureState[]>([]);
   const [featuresLoaded, setFeaturesLoaded] = useState(false);
+  const [featureLoadError, setFeatureLoadError] = useState('');
   const [linkFilter, setLinkFilter] = useState<'all' | 'broken' | 'verify' | 'unreachable' | 'redirect' | 'ok' | 'info'>('all');
 
   useEffect(() => {
@@ -167,7 +168,12 @@ export default function WebsiteSeoAuditorModule() {
         if (!response.ok || !data?.success) throw new Error(data?.error || 'Feature settings unavailable.');
         if (active) setFeatures(data.features || []);
       })
-      .catch(() => { if (active) setFeatures([]); })
+      .catch((loadError) => {
+        if (active) {
+          setFeatures([]);
+          setFeatureLoadError(loadError instanceof Error ? loadError.message : 'Feature availability could not be verified.');
+        }
+      })
       .finally(() => { if (active) setFeaturesLoaded(true); });
     return () => { active = false; };
   }, []);
@@ -314,7 +320,8 @@ export default function WebsiteSeoAuditorModule() {
         </form>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#9D95B3]"><span>Up to 10 pages per audit</span><span>Up to 40 unique links checked</span><span>10 MB per page</span><span>50 MB total</span><span>5 audits per IP / day</span></div>
         {!featuresLoaded && <p className="mt-3 text-xs text-[#9D95B3]">Checking feature availability…</p>}
-        {featuresLoaded && !canAudit && <p className="mt-3 flex items-center gap-2 text-xs text-amber-700"><AlertTriangle className="h-4 w-4"/> Audits are currently disabled by the platform administrator.</p>}
+        {featuresLoaded && !canAudit && !featureLoadError && <p className="mt-3 flex items-center gap-2 text-xs text-amber-700"><AlertTriangle className="h-4 w-4"/> Audits are currently disabled by the platform administrator.</p>}
+        {featuresLoaded && featureLoadError && <p role="status" className="mt-3 flex items-center gap-2 text-xs text-amber-700"><AlertTriangle className="h-4 w-4"/> Feature availability could not be checked. Please refresh and try again.</p>}
       </header>
 
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/>{error}</div>}
