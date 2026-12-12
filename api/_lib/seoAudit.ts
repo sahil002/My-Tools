@@ -194,6 +194,39 @@ export function explainHttpStatus(status: number): string {
   return 'Unknown or non-standard HTTP status code.';
 }
 
+export function calculateHealthScore(issues: AuditIssue[], pageCount: number, brokenLinkCount: number) {
+  const weights: Record<AuditIssue['severity'], number> = { critical: 20, high: 8, medium: 3, low: 0.75, info: 0 };
+  const pageIssueGroups = new Map<string, Set<string>>();
+  const siteIssueKeys = new Set<string>();
+  for (const issue of issues) {
+    // Broken links have their own capped penalty below; do not deduct them twice.
+    if (issue.code.startsWith('broken-link-')) continue;
+    if (issue.url) {
+      const affected = pageIssueGroups.get(issue.code) || new Set<string>();
+      affected.add(issue.url);
+      pageIssueGroups.set(issue.code, affected);
+    } else siteIssueKeys.add(issue.code);
+  }
+  const pagePenalty = [...pageIssueGroups.entries()].reduce((total, [code, urls]) => {
+    const severity = issues.find((item) => item.code === code)?.severity || 'info';
+    return total + weights[severity] * Math.min(1, urls.size / Math.max(1, pageCount));
+  }, 0);
+  const sitePenalty = [...siteIssueKeys].reduce((total, code) =>
+    total + weights[issues.find((item) => item.code === code)?.severity || 'info'], 0);
+  const brokenLinkPenalty = Math.min(15, Math.max(0, brokenLinkCount) * 1.5);
+  const totalPenalty = Math.min(90, pagePenalty + sitePenalty + brokenLinkPenalty);
+  const score = Math.max(10, Math.min(100, Math.round(100 - totalPenalty)));
+  return {
+    score,
+    scoreBreakdown: {
+      pagePenalty: Math.round(pagePenalty * 10) / 10,
+      sitePenalty: Math.round(sitePenalty * 10) / 10,
+      brokenLinkPenalty: Math.round(brokenLinkPenalty * 10) / 10,
+      note: 'Page findings are weighted by the share of audited pages affected. Site-wide findings are counted once. Broken links use a separate capped penalty. Unavailable PageSpeed data is excluded.',
+    },
+  };
+}
+
 function decodeEntities(value: string): string {
   return value.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
@@ -247,7 +280,17 @@ function analyzePage(url: string, response: SafeResponse): PageResult {
   }
   const add = (code: string, severity: AuditIssue['severity'], issueTitle: string, detail: string, recommendation: string) =>
     addIssue(pageIssues, { code, severity, title: issueTitle, detail, recommendation, url });
-  if (response.status >= 400) add('http-status', response.status >= 500 ? 'critical' : 'high', 'Page returns an error status', `HTTP ${response.status}`, 'Restore the page or remove/update links that point to it.');
+  if (response.status >= 400) {
+    const statusSeverity: AuditIssue['severity'] = response.status >= 500 ? 'critical'
+      : response.status === 404 || response.status === 410 ? 'high' : 'medium';
+    add('http-status', statusSeverity, `Page returns HTTP ${response.status}`,
+      `HTTP ${response.status} — ${explainHttpStatus(response.status)} This is the response a visitor or search crawler receives at this URL.`,
+      response.status === 418
+        ? 'This is commonly a deliberate test/custom response. Confirm whether this URL is meant to be a real public page; if not, exclude it from navigation and the sitemap.'
+        : response.status === 429
+          ? 'The server is rate-limiting requests. Check rate limits and retest later before treating this as a permanent page failure.'
+          : 'Restore the page, correct the URL, or update links that point to this error response.');
+  }
   if (!title) add('missing-title', 'high', 'Missing page title', 'No HTML title tag was found.', 'Add a unique, descriptive title tag.');
   else if (title.length < 20 || title.length > 60) add('title-length', 'low', 'Title length could be improved', `Title contains ${title.length} characters.`, 'Aim for a clear title around 20–60 characters; treat this as a guideline, not a ranking rule.');
   if (!description) add('missing-description', 'high', 'Missing meta description', 'No meta description was found.', 'Add a unique summary that accurately describes this page.');
@@ -453,27 +496,9 @@ export async function runWebsiteSeoAudit(
     });
   }
   const pageSpeed = await pageSpeedPromise;
-  const weights: Record<AuditIssue['severity'], number> = { critical: 24, high: 12, medium: 5, low: 1, info: 0 };
-  // Normalize repeated page-level findings by coverage so the same missing tag
-  // on ten pages does not subtract the full penalty ten separate times.
-  const pageIssueGroups = new Map<string, Set<string>>();
-  const siteIssueKeys = new Set<string>();
-  for (const issue of issues) {
-    if (issue.url) {
-      const affected = pageIssueGroups.get(issue.code) || new Set<string>();
-      affected.add(issue.url);
-      pageIssueGroups.set(issue.code, affected);
-    } else siteIssueKeys.add(issue.code);
-  }
-  const pagePenalty = [...pageIssueGroups.entries()].reduce((total, [code, urls]) => {
-    const severity = issues.find((item) => item.code === code)?.severity || 'info';
-    return total + weights[severity] * Math.min(1, urls.size / Math.max(1, pages.length));
-  }, 0);
-  const sitePenalty = [...siteIssueKeys].reduce((total, code) =>
-    total + weights[issues.find((item) => item.code === code)?.severity || 'info'], 0);
-  const brokenLinkPenalty = Math.min(20, brokenLinks.length * 2);
-  const scorePenalty = Math.min(95, pagePenalty + sitePenalty + brokenLinkPenalty);
-  const score = Math.max(5, Math.min(100, Math.round(100 - scorePenalty)));
+  const weights: Record<AuditIssue['severity'], number> = { critical: 20, high: 8, medium: 3, low: 0.75, info: 0 };
+  const scoring = calculateHealthScore(issues, pages.length, brokenLinks.length);
+  const score = scoring.score;
   const severityCounts = {
     critical: issues.filter((i) => i.severity === 'critical').length,
     high: issues.filter((i) => i.severity === 'high').length,
@@ -485,7 +510,7 @@ export async function runWebsiteSeoAudit(
     auditedUrl: normalizedStart,
     auditedAt: new Date().toISOString(),
     score,
-    scoreBreakdown: { pagePenalty: Math.round(pagePenalty * 10) / 10, sitePenalty, brokenLinkPenalty, note: 'Repeated page-level findings are normalized by affected-page coverage; unavailable PageSpeed metrics are excluded.' },
+    scoreBreakdown: scoring.scoreBreakdown,
     grade: score >= 90 ? 'Excellent' : score >= 75 ? 'Good' : score >= 55 ? 'Needs work' : 'Poor',
     summary: { pagesCrawled: pages.length, totalBytes, robotsPresent, sitemapPresent, sitemapUrl, robotsStatus, sitemapStatus, severityCounts,
       linksChecked: linkResults.length, brokenLinks: brokenLinks.length, redirectedLinks: redirectedLinks.length,
