@@ -200,7 +200,7 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
   const pageGroups = new Map<string, Set<string>>();
   const siteKeys = new Set<string>();
   for (const issue of issues) {
-    if (issue.code.startsWith('broken-link-')) continue;
+    if (issue.code.startsWith('broken-link-') || issue.code === 'link-access-restricted') continue;
     if (issue.url) {
       const urls = pageGroups.get(issue.code) || new Set<string>();
       urls.add(issue.url);
@@ -226,7 +226,8 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
   };
 }
 
-export function classifyPageStatusSeverity(status: number): 'critical' | 'high' | 'medium' {
+export function classifyPageStatusSeverity(status: number): 'critical' | 'high' | 'medium' | 'info' {
+  if (status === 418) return 'info';
   if (status >= 500) return 'critical';
   if (status === 404 || status === 410) return 'high';
   return 'medium';
