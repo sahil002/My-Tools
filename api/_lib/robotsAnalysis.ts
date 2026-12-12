@@ -11,7 +11,7 @@ function ruleRegex(path: string): RegExp {
   const anchored = path.endsWith('$');
   const source = (anchored ? path.slice(0, -1) : path).split('*')
     .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
-  return new RegExp('^' + source + (anchored ? '
+  return new RegExp('^' + source + (anchored ? String.fromCharCode(36) : ''));
 }
 function matchingGroups(groups: RobotsGroup[], agent: string): RobotsGroup[] {
   const token = agent.toLowerCase();
