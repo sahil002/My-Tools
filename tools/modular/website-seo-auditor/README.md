@@ -31,6 +31,7 @@ The first working audit flow is now connected:
 - robots.txt and XML sitemap checks.
 - Best-effort Google PageSpeed Insights mobile Lighthouse score and lab signals.
 - Severity-ranked recommendations, page-by-page results, and a client-generated downloadable PDF.
+- Redirect analysis for checked links, including each HTTP hop, permanent/temporary redirect type, final destination, redirect chains, loop detection, and PDF reporting.
 - Free quota of 5 audits per IP per day; page responses are capped at 10 MB each and 50 MB total.
 
 ## Security and limits
