@@ -648,7 +648,7 @@ export async function runWebsiteSeoAudit(
       linksChecked: linkResults.length, brokenLinks: brokenLinks.length, verificationRequired: verificationLinks.length, unreachableLinks: unreachableLinks.length, redirectedLinks: redirectedLinks.length,
       internalLinksChecked: linkResults.filter((link) => link.type === 'internal').length,
       externalLinksChecked: linkResults.filter((link) => link.type === 'external').length,
-      linkCheckLimit: MAX_LINK_CHECKS, redirectChains: linkResults.filter((link) => link.redirectCount > 1).length, redirectLoops: linkResults.filter((link) => link.redirectLoop).length, permanentRedirects: linkResults.filter((link) => link.redirectType === 'permanent').length, temporaryRedirects: linkResults.filter((link) => link.redirectType === 'temporary' || link.redirectType === 'see-other').length },
+      linkCheckLimit: MAX_LINK_CHECKS, redirectChains: linkResults.filter((link) => link.redirectCount > 1).length, redirectLoops: linkResults.filter((link) => link.redirectLoop).length, permanentRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'permanent').length, 0), temporaryRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'temporary' || hop.type === 'see-other').length, 0) },
     links: linkResults,
     issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
     pages,
