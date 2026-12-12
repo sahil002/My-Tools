@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { attr, classifyLinkStatus } from '../api/_lib/seoAudit';
+import { attr, classifyLinkStatus, explainHttpStatus } from '../api/_lib/seoAudit';
 
 assert.equal(attr('<meta name="description" content="A useful page">', 'name'), 'description');
 assert.equal(attr('<meta name="description" content="A useful page">', 'content'), 'A useful page');
@@ -16,5 +16,10 @@ assert.equal(classifyLinkStatus(399), 'redirect');
 assert.equal(classifyLinkStatus(404), 'broken');
 assert.equal(classifyLinkStatus(503), 'broken');
 assert.equal(classifyLinkStatus(0), 'unreachable');
+
+assert.match(explainHttpStatus(404), /Not Found/);
+assert.match(explainHttpStatus(418), /I'm a teapot/);
+assert.match(explainHttpStatus(429), /rate-limiting/);
+assert.match(explainHttpStatus(503), /Service Unavailable/);
 
 console.log('SEO auditor HTML parsing and link-status classification tests passed.');
