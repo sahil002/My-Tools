@@ -174,6 +174,13 @@ export default function WebsiteSeoAuditorModule() {
     });
   }, [result]);
 
+  const highPriorityCount = (issueCounts?.critical || 0) + (issueCounts?.high || 0);
+  const lowPriorityCount = issueCounts?.low || 0;
+  const manualCheckCount = result?.summary.verificationRequired || 0;
+  const unverifiedLinkCount = result?.summary.unreachableLinks || 0;
+  const redirectCount = result?.summary.redirectedLinks || 0;
+  const informationalLinkCount = result?.links.filter((link) => link.statusCategory === 'info').length || 0;
+
   const visibleLinks = useMemo(() => {
     if (!result || linkFilter === 'all') return result?.links || [];
     if (linkFilter === 'redirect') return result.links.filter((link) => link.statusCategory === 'redirect' || link.redirectCount > 0);
@@ -282,12 +289,12 @@ export default function WebsiteSeoAuditorModule() {
               <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#6D28D9]">Audit complete</span><span className="text-xs text-[#9D95B3]">{new Date(result.auditedAt).toLocaleString()}</span></div>
               <h2 className="mt-3 text-lg font-bold text-[#1E1035]">Your website audit at a glance</h2>
               <p className="mt-1 max-w-2xl break-all text-xs text-[#6D6582]">{result.auditedUrl}</p>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6D6582]">{result.score >= 80 ? 'Your website is in good technical shape. Review the remaining recommendations to keep improving it.' : result.score >= 55 ? 'Your website has some issues worth addressing. Start with the critical and high-priority findings below.' : 'Several important issues were detected. Work through the highest-priority findings first, then run the audit again.'}</p>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6D6582]">{result.score >= 90 && highPriorityCount === 0 && result.issues.length === 0 ? 'Excellent result. No technical issues were detected in the pages and links checked.' : result.score >= 80 && highPriorityCount === 0 ? `Your website is in good technical shape. ${lowPriorityCount ? `${lowPriorityCount} low-priority recommendation(s) remain.` : 'No high-priority issues were found.'}` : result.score >= 55 ? 'Your website has some issues worth addressing. Start with the critical and high-priority findings below.' : 'Several important issues were detected. Work through the highest-priority findings first, then run the audit again.'}</p>
               <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                <span className="rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-700">{(issueCounts?.critical || 0) + (issueCounts?.high || 0)} high priority</span>
-                <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800">{result.summary.verificationRequired} manual checks</span>
-                <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700">{result.summary.unreachableLinks} unverified links</span>
-                <span className="rounded-lg bg-[#F5F3FF] px-2.5 py-1.5 font-semibold text-[#6D28D9]">{result.summary.redirectedLinks} redirects found</span>
+                <span className="rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-700">{highPriorityCount} high priority</span>
+                <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800">{manualCheckCount} manual checks</span>
+                <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700">{unverifiedLinkCount} unverified links</span>
+                <span className="rounded-lg bg-[#F5F3FF] px-2.5 py-1.5 font-semibold text-[#6D28D9]">{redirectCount} redirects found</span>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-4 rounded-2xl bg-[#FAF9FE] p-4 sm:min-w-[190px] sm:flex-col sm:gap-2">
@@ -296,16 +303,16 @@ export default function WebsiteSeoAuditorModule() {
             </div>
           </div>
           <div className="grid gap-px border-t border-[#EDE9FE] bg-[#EDE9FE] sm:grid-cols-3">
-            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What to do first</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">Fix critical and high issues</p></div>
-            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What needs checking</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">Review restricted and unverified links</p></div>
-            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What is informational</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">Redirects and crawl limitations</p></div>
+            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What to do first</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">{highPriorityCount > 0 ? 'Fix critical and high-priority issues' : lowPriorityCount > 0 ? `Review ${lowPriorityCount} low-priority recommendation(s)` : 'No fixes needed from this audit'}</p></div>
+            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What needs checking</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">{manualCheckCount + unverifiedLinkCount > 0 ? `Check ${manualCheckCount + unverifiedLinkCount} link(s) manually` : 'No links need manual verification'}</p></div>
+            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">Informational only</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">{redirectCount + informationalLinkCount > 0 ? `Review ${redirectCount} redirect(s) and ${informationalLinkCount} informational response(s)` : 'No redirects or informational responses'}</p></div>
           </div>
         </section>
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Website health score</p><div className={`mt-2 text-4xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="text-base text-[#9D95B3]">/100</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.grade}</p><details className="mt-2 text-[10px] leading-4 text-[#6D6582]"><summary className="cursor-pointer font-semibold text-[#7C3AED]">How is this score calculated?</summary><p className="mt-2">Page findings: −{result.scoreBreakdown?.pagePenalty ?? "—"} · Site-wide findings: −{result.scoreBreakdown?.sitePenalty ?? "—"} · Broken links: −{result.scoreBreakdown?.brokenLinkPenalty ?? "—"}.</p><p className="mt-1">{result.scoreBreakdown?.note || "Findings are weighted by severity and page coverage. Unavailable PageSpeed data is excluded."}</p></details></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Pages crawled</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.summary.pagesCrawled}</div><p className="mt-1 text-xs text-[#6D6582]">Maximum 10 in free beta</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Critical &amp; high issues</p><div className="mt-2 text-4xl font-bold tabular-nums text-red-600">{(issueCounts?.critical || 0) + (issueCounts?.high || 0)}</div><p className="mt-1 text-xs text-[#6D6582]">Prioritize these first</p></article>
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights' : (result.pageSpeed.statusCode ? 'HTTP ' + result.pageSpeed.statusCode + ' · metrics unavailable' : 'Metrics unavailable')}</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights · mobile lab data' : result.pageSpeed.statusCode === 429 ? 'Temporarily rate-limited · not included in score' : result.pageSpeed.statusCode ? `Measurement unavailable · HTTP ${result.pageSpeed.statusCode}` : 'Measurement unavailable · not included in score'}</p></article>
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -377,6 +384,7 @@ export default function WebsiteSeoAuditorModule() {
           </div>
           <p className="mt-3 text-[10px] leading-4 text-[#9D95B3]">Not every 4xx is a confirmed broken page: 401/403 may be intentional access control, 429 may be temporary rate limiting, and 418 is often a custom/test response. Check the explanation beside each result.</p>
         </section>
+        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
           <h2 className="font-semibold">Page-by-page results</h2>
           <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
             <thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Page</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Content type</th><th className="px-3 py-3 font-semibold">H1</th><th className="px-3 py-3 font-semibold">Images missing alt</th><th className="px-3 py-3 font-semibold">Load time</th><th className="px-3 py-3 font-semibold">Issues</th></tr></thead>
