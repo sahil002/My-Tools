@@ -26,7 +26,7 @@ export function CategoriesDirectoryView() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: 'All Tool Categories | PRB Solver',
+    name: 'Tool Categories | PRBSolver',
     description: 'Explore all PRB Solver categories and subject areas, from calculators and text tools to advanced math and science tools.',
     url: `${getSiteUrl().replace(/\/+$/, '')}/category`,
   };
@@ -34,7 +34,7 @@ export function CategoriesDirectoryView() {
   return (
     <div className="space-y-7 sm:space-y-9">
       <SEOHelmet
-        title="All Tool Categories – Browse Tools by Topic | PRB Solver"
+        title="Tool Categories | PRBSolver"
         description="Explore PRB Solver categories and subject areas. Find calculators, converters, education tools, math solvers, statistics, physics, chemistry, and more."
         canonicalPath="/category"
         breadcrumbs={[{ label: 'Home', path: '/' }, { label: 'All Categories', path: '/category' }]}
