@@ -108,8 +108,8 @@ export function GuidesDirectoryView() {
   return (
     <div className="space-y-8 font-sans max-w-7xl mx-auto">
       <SEOHelmet
-        title="Guides &amp; Tutorials – Step-by-Step Formulas &amp; Practical Explanations | PRBSolver"
-        description="In-depth, mathematically grounded guides, formulas, worked calculations, and clear step-by-step instructions for everyday online utilities."
+        title="Guides &amp; Tutorials"
+        description="Explore practical guides, formulas and step-by-step examples for calculators, online tools and everyday problem solving."
         canonicalPath="/guides"
         breadcrumbs={[{ label: 'Guides', path: '/guides' }]}
         schema={schema}
