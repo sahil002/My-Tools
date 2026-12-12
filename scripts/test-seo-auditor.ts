@@ -20,10 +20,12 @@ assert.equal(classifyLinkStatus(204), 'ok');
 assert.equal(classifyLinkStatus(301), 'redirect');
 assert.equal(classifyLinkStatus(399), 'redirect');
 assert.equal(classifyLinkStatus(404), 'broken');
+assert.equal(classifyLinkStatus(418), 'info', 'HTTP 418 is an informational/custom response, not a broken link');
 assert.equal(classifyLinkStatus(403), 'verify');
 assert.equal(classifyLinkStatus(429), 'verify');
 assert.equal(classifyLinkStatus(503), 'broken');
 assert.equal(classifyLinkStatus(0), 'unreachable');
+assert.equal(classifyLinkStatus(302), 'redirect', 'An unresolved redirect remains a redirect, not a broken link');
 
 assert.match(explainHttpStatus(404), /Not Found/);
 assert.match(explainHttpStatus(418), /I'm a teapot/);
@@ -65,6 +67,12 @@ const accessRestrictedLink = calculateHealthScore([{
   url: 'https://example.com/',
 }], 1, 0);
 assert.equal(accessRestrictedLink.score, 100, 'Unconfirmed 401/403/429 link responses do not reduce health score');
+
+const noResponseLink = calculateHealthScore([{
+  code: 'link-unreachable', severity: 'info' as const, title: 'Link could not be verified',
+  detail: 'Request timed out', recommendation: 'Retry manually', url: 'https://example.com/',
+}], 1, 0);
+assert.equal(noResponseLink.score, 100, 'A timeout or redirect-limit response is unverified, not a confirmed broken-link penalty');
 
 const severeScore = calculateHealthScore(Array.from({ length: 100 }, (_, index) => ({
   code: 'noindex',
