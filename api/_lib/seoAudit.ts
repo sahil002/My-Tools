@@ -3,6 +3,7 @@ import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import { analyzeSitemap } from './sitemapAnalysis.js';
+import { analyzeRobotsTxt, evaluateRobotsUrl, isRobotsAllowed, parseRobotsTxt } from './robotsAnalysis.js';
 
 export interface AuditProgress {
   stage: 'validating' | 'connecting' | 'crawling' | 'analyzing' | 'complete';
@@ -433,13 +434,13 @@ export async function runWebsiteSeoAudit(
   const robotsResult = await safeFetch(new URL('/robots.txt', origin).toString()).catch(() => null);
   const robotsText = robotsResult?.body || '';
   const robotsPresent = Boolean(robotsResult && robotsResult.status >= 200 && robotsResult.status < 400);
+  const robotsParsed = parseRobotsTxt(robotsText);
   const sitemapAnalysis = await analyzeSitemap(origin, robotsText, safeFetch);
   const sitemapPresent = sitemapAnalysis.files.some((file) => file.status >= 200 && file.status < 300 && file.kind !== 'unknown' && !file.error);
   const sitemapUrl = sitemapAnalysis.files.find((file) => file.status >= 200 && file.status < 300 && file.kind !== 'unknown' && !file.error)?.url || '';
-  const sitemapBlocked = /^\s*User-agent:\s*\*[^\n]*\n(?:[^\n]*\n)*?\s*Disallow:\s*\/\s*$/im.test(robotsText);
   const sitemapDeclared = /^\s*Sitemap:\s*https?:\/\//im.test(robotsText);
-
-  const queue = [normalizedStart];
+  const startRobotsEvaluation = evaluateRobotsUrl(robotsParsed.groups, normalizedStart, 'PRBSolver-SEO-Auditor');
+  const queue = startRobotsEvaluation.allowed ? [normalizedStart] : [];
   const visited = new Set<string>();
   const discoveredLinks = new Map<string, { type: 'internal' | 'external'; sourcePages: Set<string> }>();
   const pages: PageResult[] = [];
@@ -495,7 +496,7 @@ export async function runWebsiteSeoAudit(
             const existing = discoveredLinks.get(targetUrl);
             if (existing) existing.sourcePages.add(current);
             else if (discoveredLinks.size < MAX_LINK_CHECKS) discoveredLinks.set(targetUrl, { type, sourcePages: new Set([current]) });
-            if (type === 'internal' && !visited.has(targetUrl) && !queue.includes(targetUrl)) queue.push(targetUrl);
+            if (type === 'internal' && isRobotsAllowed(robotsParsed.groups, targetUrl) && !visited.has(targetUrl) && !queue.includes(targetUrl)) queue.push(targetUrl);
           } catch {}
           if (queue.length >= MAX_PAGES * 3) break;
         }
@@ -510,13 +511,17 @@ export async function runWebsiteSeoAudit(
 
   onProgress({ stage: 'analyzing', message: 'Analyzing page-level SEO findings…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
   if (!robotsPresent) issues.push({ code: 'robots-missing', severity: 'medium', title: 'robots.txt is missing or unavailable', detail: robotsStatus ? `robots.txt returned HTTP ${robotsStatus} — ${explainHttpStatus(robotsStatus)}` : 'No HTTP response was received for robots.txt; the request may have timed out or been blocked.', recommendation: 'Publish a publicly accessible robots.txt file with crawl guidance and your canonical sitemap URL.' });
+  const sitemapBlocked = robotsParsed.groups.some((group) => group.agents.includes('*') && group.rules.some((rule) => rule.type === 'disallow' && rule.path === '/'));
+  if (!startRobotsEvaluation.allowed) issues.push({ code: 'robots-start-url-blocked', severity: 'high', title: 'The submitted page is blocked by robots.txt', detail: 'The requested start URL was not fetched because the matching rule is Disallow: ' + (startRobotsEvaluation.matchedRule?.path || '') + ' (line ' + (startRobotsEvaluation.matchedRule?.line || 'unknown') + ').', recommendation: 'If this page should be audited and crawled, update the matching robots.txt rule. The auditor respects robots.txt and will not fetch blocked pages.' });
+  const robotsCandidates = [normalizedStart, ...pages.map((page) => page.url), ...discoveredLinks.keys(), ...sitemapAnalysis.urls.map((item) => item.url)];
+  const robotsAnalysis = analyzeRobotsTxt(origin, robotsStatus, robotsText, robotsCandidates);
   if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: sitemapAnalysis.files.length ? 'Sitemap locations were found, but none returned a valid, complete XML urlset or sitemapindex.' : 'No valid sitemap was found at the locations declared in robots.txt or the common sitemap paths checked.', recommendation: 'Publish a valid XML sitemap and ensure it returns HTTP 200 with a urlset or sitemapindex root element.' });
   if (sitemapPresent && !sitemapDeclared) issues.push({ code: 'sitemap-not-declared', severity: 'low', title: 'Sitemap not referenced in robots.txt', detail: 'No Sitemap directive was found in robots.txt.', recommendation: 'Add a Sitemap: https://www.example.com/sitemap.xml line to robots.txt.' });
   issues.push(...sitemapAnalysis.issues);
-  if (sitemapBlocked) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
-  if (!pages.length) throw new Error('The auditor could not retrieve any HTML pages. Check that the site is publicly accessible.');
+  issues.push(...robotsAnalysis.issues);
+  if (sitemapBlocked && !robotsAnalysis.issues.some((item) => item.code === 'robots-wildcard-block-all')) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
 
-  const pageSpeedPromise = getPageSpeed(pages[0].url);
+  const pageSpeedPromise = pages.length ? getPageSpeed(pages[0].url) : Promise.resolve({ available: false, retryable: false, error: 'PageSpeed was skipped because robots.txt blocked the submitted URL or no crawlable HTML page was found.' });
   onProgress({ stage: 'analyzing', message: `Verifying HTTP status for ${discoveredLinks.size} unique links…`, completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
   const linkEntries = [...discoveredLinks.entries()];
   const linkResults: LinkResult[] = new Array(linkEntries.length);
@@ -527,6 +532,17 @@ export async function runWebsiteSeoAudit(
       if (index >= linkEntries.length) return;
       const [linkUrl, meta] = linkEntries[index];
       const started = Date.now();
+      if (meta.type === 'internal' && !isRobotsAllowed(robotsParsed.groups, linkUrl)) {
+        const evaluation = evaluateRobotsUrl(robotsParsed.groups, linkUrl, 'PRBSolver-SEO-Auditor');
+        linkResults[index] = {
+          url: linkUrl, finalUrl: linkUrl, status: 0, statusCategory: 'info', statusText: 'Blocked by robots.txt',
+          statusExplanation: 'Not requested: robots.txt disallows this path for PRBSolver-SEO-Auditor.',
+          type: meta.type, sourcePages: [...meta.sourcePages], redirectCount: 0, redirectType: 'none',
+          redirectChain: [], redirectHops: [], redirectLoop: false, redirectLimitReached: false, responseTimeMs: 0,
+          error: 'Matched Disallow: ' + (evaluation.matchedRule?.path || '') + ' (line ' + (evaluation.matchedRule?.line || 'unknown') + ').',
+        };
+        continue;
+      }
       try {
         let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true, timeoutMs: 1800, maxRedirects: 5 });
         if (response.status === 405 || response.status === 501) {
@@ -632,6 +648,7 @@ export async function runWebsiteSeoAudit(
       externalLinksChecked: linkResults.filter((link) => link.type === 'external').length,
       linkCheckLimit: MAX_LINK_CHECKS, redirectChains: linkResults.filter((link) => link.redirectCount > 1).length, redirectLoops: linkResults.filter((link) => link.redirectLoop).length, permanentRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'permanent').length, 0), temporaryRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'temporary' || hop.type === 'see-other').length, 0) },
     sitemapAnalysis,
+    robotsAnalysis,
     links: linkResults,
     issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
     pages,
