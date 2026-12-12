@@ -11,10 +11,11 @@ export interface AuditProgress {
   currentUrl?: string;
 }
 
-type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number };
+type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number; redirectChain?: string[] };
+type LinkResult = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditIssue = { code: string; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; detail: string; recommendation: string; url?: string };
 type PageResult = {
-  url: string; status: number; title: string; description: string; canonical: string;
+  url: string; status: number; statusExplanation: string; contentType: string; isHtml: boolean; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
   imagesMissingAlt: number; internalLinks: number; externalLinks: number;
   wordCount: number; responseTimeMs: number; bytes: number; issues: AuditIssue[];
@@ -24,7 +25,8 @@ const MAX_PAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MAX_PAGES = 10;
 const MAX_REDIRECTS = 3;
-const PAGE_TIMEOUT_MS = 4000;
+const PAGE_TIMEOUT_MS = 3000;
+const MAX_LINK_CHECKS = 40;
 
 function isPrivateAddress(address: string): boolean {
   const family = net.isIP(address);
@@ -67,7 +69,7 @@ async function resolvePublicAddress(hostname: string): Promise<{ address: string
   return { address: records[0].address, family: records[0].family };
 }
 
-function requestPinned(url: URL, address: { address: string; family: number }): Promise<SafeResponse> {
+function requestPinned(url: URL, address: { address: string; family: number }, method = 'GET', discardBody = false, timeoutMs = PAGE_TIMEOUT_MS): Promise<SafeResponse> {
   return new Promise((resolve, reject) => {
     const transport = url.protocol === 'https:' ? https : http;
     const started = Date.now();
@@ -76,7 +78,7 @@ function requestPinned(url: URL, address: { address: string; family: number }): 
       hostname: url.hostname,
       port: url.port || (url.protocol === 'https:' ? 443 : 80),
       path: url.pathname + url.search,
-      method: 'GET',
+      method,
       headers: {
         'User-Agent': 'PRBSolver-SEO-Auditor/1.0 (+https://www.prbsolver.com)',
         Accept: 'text/html,application/xhtml+xml,application/xml,text/plain;q=0.9,*/*;q=0.5',
@@ -91,6 +93,12 @@ function requestPinned(url: URL, address: { address: string; family: number }): 
       ...(url.protocol === 'https:' && !net.isIP(url.hostname) ? { servername: url.hostname } : {}),
     };
     const request = transport.request(options, (response) => {
+      if (discardBody || method === 'HEAD') {
+        const result: SafeResponse = { status: response.statusCode || 0, headers: response.headers, body: '', url: url.toString(), bytes: 0 };
+        response.resume();
+        resolve(result);
+        return;
+      }
       const chunks: Buffer[] = [];
       let bytes = 0;
       response.on('data', (chunk: Buffer) => {
@@ -109,34 +117,82 @@ function requestPinned(url: URL, address: { address: string; family: number }): 
         bytes,
       }));
     });
-    request.setTimeout(PAGE_TIMEOUT_MS, () => request.destroy(new Error('Page request timed out.')));
+    request.setTimeout(timeoutMs, () => request.destroy(new Error('Request timed out.')));
     request.on('error', reject);
     request.end();
   });
 }
 
-async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES): Promise<SafeResponse> {
+async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { allowCrossOriginRedirect?: boolean; method?: string; discardBody?: boolean; timeoutMs?: number; maxRedirects?: number } = {}): Promise<SafeResponse> {
   let url: URL;
   try { url = new URL(input); } catch { throw new Error('Enter a valid website URL.'); }
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS websites are supported.');
   if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.');
   if (!url.hostname || url.hostname.length > 253) throw new Error('Invalid hostname.');
   const allowedOrigin = url.origin;
-  for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
-    if (url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
+  const redirectChain: string[] = [];
+  const redirectLimit = options.maxRedirects ?? MAX_REDIRECTS;
+  for (let redirect = 0; redirect <= redirectLimit; redirect++) {
+    if (!options.allowCrossOriginRedirect && url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
     const address = await resolvePublicAddress(url.hostname);
-    const response = await requestPinned(url, address);
+    const response = await requestPinned(url, address, options.method || 'GET', options.discardBody || false, options.timeoutMs || PAGE_TIMEOUT_MS);
     if ([301,302,303,307,308].includes(response.status)) {
       const location = response.headers.location;
-      if (!location || redirect === MAX_REDIRECTS) throw new Error('Website redirected too many times.');
-      url = new URL(location, url);
+      if (!location || redirect === redirectLimit) throw new Error('Website redirected too many times.');
+      const nextUrl = new URL(location, url);
+      redirectChain.push(`${url.toString()} [${response.status}] → ${nextUrl.toString()}`);
+      url = nextUrl;
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Unsafe redirect target.');
       continue;
     }
     if (response.bytes > maxBytes) throw new Error('Page exceeded the allowed response size.');
-    return response;
+    return { ...response, redirectChain };
+
   }
   throw new Error('Unable to safely retrieve the requested page.');
+}
+
+export function classifyLinkStatus(status: number): 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' {
+  if (!Number.isFinite(status) || status <= 0) return 'unreachable';
+  if ([401, 403, 429].includes(status)) return 'verify';
+  if (status >= 400) return 'broken';
+  if (status >= 300) return 'redirect';
+  return 'ok';
+}
+export function explainHttpStatus(status: number): string {
+  const known: Record<number, string> = {
+    200: 'OK — the server returned the requested page or resource.',
+    201: 'Created — the request created a new resource.',
+    202: 'Accepted — the server accepted the request but has not finished processing it.',
+    204: 'No Content — the request succeeded; there is no response body.',
+    301: 'Moved Permanently — this URL permanently redirects to another URL.',
+    302: 'Found — this URL temporarily redirects to another URL.',
+    303: 'See Other — continue at the URL supplied by the server, usually with a GET request.',
+    304: 'Not Modified — the browser can reuse its cached copy.',
+    307: 'Temporary Redirect — retry at the new URL without changing the request method.',
+    308: 'Permanent Redirect — use the new URL permanently without changing the request method.',
+    400: 'Bad Request — the server considers the request invalid.',
+    401: 'Unauthorized — the resource requires valid authentication.',
+    403: 'Forbidden — the server understood the request but refused access; this may be a bot/security rule.',
+    404: 'Not Found — the requested page or resource does not exist at this URL.',
+    405: 'Method Not Allowed — the server does not support the request method used.',
+    408: 'Request Timeout — the server did not receive the request in time.',
+    410: 'Gone — the resource has been intentionally removed and is no longer available.',
+    418: "I'm a teapot — a playful test response; this endpoint intentionally refuses the request, not a normal website error page.",
+    429: 'Too Many Requests — the server or API is rate-limiting requests; retry later.',
+    500: 'Internal Server Error — the website server encountered an unexpected problem.',
+    501: 'Not Implemented — the server does not support the requested functionality or method.',
+    502: 'Bad Gateway — a gateway or proxy received an invalid response from an upstream server.',
+    503: 'Service Unavailable — the server is temporarily unable to handle requests, often due to overload or maintenance.',
+    504: 'Gateway Timeout — a gateway or proxy did not receive a timely upstream response.',
+  };
+  if (known[status]) return known[status];
+  if (status >= 100 && status < 200) return 'Informational — the request is still being processed.';
+  if (status >= 200 && status < 300) return 'Success — the server successfully handled the request.';
+  if (status >= 300 && status < 400) return 'Redirect — the requested resource points to another URL.';
+  if (status >= 400 && status < 500) return 'Client error — check the URL, access permissions or request.';
+  if (status >= 500 && status < 600) return 'Server error — the website or an upstream server failed to handle the request.';
+  return 'Unknown or non-standard HTTP status code.';
 }
 
 function decodeEntities(value: string): string {
@@ -166,6 +222,36 @@ function addIssue(issues: AuditIssue[], issue: AuditIssue) { issues.push(issue);
 function analyzePage(url: string, response: SafeResponse): PageResult {
   const html = response.body;
   const pageIssues: AuditIssue[] = [];
+  const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const isHtml = contentType ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType) : /<html\b|<!doctype\s+html/i.test(html);
+  if (response.status >= 400) {
+    addIssue(pageIssues, {
+      code: 'http-status',
+      severity: response.status >= 500 ? 'critical' : 'high',
+      title: 'Page returns an error status',
+      detail: `HTTP ${response.status}: ${explainHttpStatus(response.status)}`,
+      recommendation: 'Restore the page or remove/update links that point to it.',
+      url,
+    });
+  }
+  if (!isHtml) {
+    pageIssues.push({
+      code: 'non-html-resource',
+      severity: 'info',
+      title: 'Non-HTML resource — SEO tags not evaluated',
+      detail: `The server returned ${contentType || 'an unspecified content type'}. Title, meta description, headings and viewport checks apply to HTML pages, so they were skipped for this resource.`,
+      recommendation: 'No HTML SEO changes are required for a JSON, XML, image or plain-text endpoint. Check its HTTP status and intended purpose instead.',
+      url,
+    });
+    return {
+      url, status: response.status, statusExplanation: explainHttpStatus(response.status),
+      contentType: contentType || 'unknown', isHtml: false,
+      title: 'Non-HTML resource', description: '', canonical: '', robots: '',
+      h1Count: 0, h2Count: 0, imageCount: 0, imagesMissingAlt: 0,
+      internalLinks: 0, externalLinks: 0, wordCount: 0, responseTimeMs: 0,
+      bytes: response.bytes, issues: pageIssues,
+    };
+  }
   const title = decodeEntities((html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim());
   const description = metaContent(html, 'description');
   const robots = metaContent(html, 'robots') || metaContent(html, 'googlebot');
@@ -210,7 +296,7 @@ function analyzePage(url: string, response: SafeResponse): PageResult {
     add('header-noindex', 'critical', 'HTTP header blocks indexing', String(response.headers['x-robots-tag']), 'Remove the noindex X-Robots-Tag if the page should be indexed.');
   }
   return {
-    url, status: response.status, title, description, canonical, robots, h1Count, h2Count,
+    url, status: response.status, statusExplanation: explainHttpStatus(response.status), contentType: contentType || 'text/html', isHtml: true, title, description, canonical, robots, h1Count, h2Count,
     imageCount: imageTags.length, imagesMissingAlt, internalLinks, externalLinks,
     wordCount, responseTimeMs: 0, bytes: response.bytes, issues: pageIssues,
   };
@@ -225,7 +311,7 @@ async function getPageSpeed(url: string) {
     endpoint.searchParams.set('strategy', 'mobile');
     endpoint.searchParams.append('category', 'performance');
     const response = await fetch(endpoint, { signal: controller.signal, headers: { Accept: 'application/json' } });
-    if (!response.ok) return { available: false, error: `PageSpeed Insights returned HTTP ${response.status}.` };
+    if (!response.ok) return { available: false, statusCode: response.status, retryable: response.status === 429 || response.status >= 500, error: response.status === 429 ? 'HTTP 429 — Too Many Requests. Google PageSpeed Insights is rate-limiting this audit right now. This is a measurement-service limit, not an error on your website. Retry later; the technical SEO score does not include unavailable PageSpeed data.' : `HTTP ${response.status} — PageSpeed Insights could not complete the measurement. This does not mean your website returned this status. The technical SEO audit is still valid.` };
     const json: any = await response.json();
     const audits = json?.lighthouseResult?.audits || {};
     const metrics = {
@@ -243,7 +329,7 @@ async function getPageSpeed(url: string) {
       source: 'Google PageSpeed Insights · mobile lab data',
     };
   } catch {
-    return { available: false, error: 'PageSpeed Insights was unavailable or timed out. The technical SEO audit is still complete.' };
+    return { available: false, retryable: true, error: 'PageSpeed Insights did not respond before the timeout or could not be reached. This does not mean your website is down; the technical SEO audit is still complete.' };
   } finally { clearTimeout(timer); }
 }
 
@@ -260,19 +346,38 @@ export async function runWebsiteSeoAudit(
   const origin = start.origin;
 
   onProgress({ stage: 'connecting', message: 'Checking robots.txt and sitemap.xml…', completedPages: 0, totalPages: MAX_PAGES, currentUrl: origin });
-  const [robotsResult, sitemapResult] = await Promise.all([
-    safeFetch(new URL('/robots.txt', origin).toString()).catch(() => null),
-    safeFetch(new URL('/sitemap.xml', origin).toString()).catch(() => null),
-  ]);
+  const robotsResult = await safeFetch(new URL('/robots.txt', origin).toString()).catch(() => null);
   const robotsText = robotsResult?.body || '';
-  const sitemapText = sitemapResult?.body || '';
-  const sitemapPresent = Boolean(sitemapResult && sitemapResult.status >= 200 && sitemapResult.status < 300 && /<urlset|<sitemapindex/i.test(sitemapText));
   const robotsPresent = Boolean(robotsResult && robotsResult.status >= 200 && robotsResult.status < 400);
-  const sitemapBlocked = /^\s*User-agent:\s*\*\s*[\s\S]*?Disallow:\s*\/\s*$/im.test(robotsText);
-  const sitemapDeclared = /Sitemap:\s*https?:\/\//i.test(robotsText);
+  const sitemapCandidates = [
+    ...[...robotsText.matchAll(/^\s*Sitemap:\s*(https?:\/\/\S+)/gim)].map((match) => match[1].trim()),
+    new URL('/sitemap.xml', origin).toString(),
+    new URL('/sitemap_index.xml', origin).toString(),
+    new URL('/sitemap-index.xml', origin).toString(),
+    new URL('/wp-sitemap.xml', origin).toString(),
+  ];
+  let sitemapResult: SafeResponse | null = null;
+  let sitemapUrl = '';
+  const seenSitemaps = new Set<string>();
+  for (const candidate of sitemapCandidates) {
+    if (seenSitemaps.has(candidate)) continue;
+    seenSitemaps.add(candidate);
+    const response = await safeFetch(candidate).catch(() => null);
+    if (response && response.status >= 200 && response.status < 300 && /<(?:urlset|sitemapindex)\b/i.test(response.body)) {
+      sitemapResult = response;
+      sitemapUrl = candidate;
+      break;
+    }
+    if (!sitemapResult && response) sitemapResult = response;
+  }
+  const sitemapText = sitemapResult?.body || '';
+  const sitemapPresent = Boolean(sitemapResult && sitemapResult.status >= 200 && sitemapResult.status < 300 && /<(?:urlset|sitemapindex)\b/i.test(sitemapText));
+  const sitemapBlocked = /^\s*User-agent:\s*\*[^\n]*\n(?:[^\n]*\n)*?\s*Disallow:\s*\/\s*$/im.test(robotsText);
+  const sitemapDeclared = /^\s*Sitemap:\s*https?:\/\//im.test(robotsText);
 
   const queue = [normalizedStart];
   const visited = new Set<string>();
+  const discoveredLinks = new Map<string, { type: 'internal' | 'external'; sourcePages: Set<string> }>();
   const pages: PageResult[] = [];
   const issues: AuditIssue[] = [];
   let totalBytes = 0;
@@ -307,9 +412,13 @@ export async function runWebsiteSeoAudit(
           try {
             const target = new URL(href, current);
             target.hash = '';
-            if (target.origin === origin && ['http:', 'https:'].includes(target.protocol) && !visited.has(target.toString()) && !queue.includes(target.toString())) {
-              queue.push(target.toString());
-            }
+            if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) continue;
+            const targetUrl = target.toString();
+            const type = target.origin === origin ? 'internal' : 'external';
+            const existing = discoveredLinks.get(targetUrl);
+            if (existing) existing.sourcePages.add(current);
+            else if (discoveredLinks.size < MAX_LINK_CHECKS) discoveredLinks.set(targetUrl, { type, sourcePages: new Set([current]) });
+            if (type === 'internal' && !visited.has(targetUrl) && !queue.includes(targetUrl)) queue.push(targetUrl);
           } catch {}
           if (queue.length >= MAX_PAGES * 3) break;
         }
@@ -323,17 +432,90 @@ export async function runWebsiteSeoAudit(
     }
   }
 
-  onProgress({ stage: 'analyzing', message: 'Analyzing technical SEO findings and mobile performance…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
+  onProgress({ stage: 'analyzing', message: 'Analyzing page-level SEO findings…', completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
   if (!robotsPresent) issues.push({ code: 'robots-missing', severity: 'medium', title: 'robots.txt is missing or unavailable', detail: 'The auditor could not retrieve a valid robots.txt response.', recommendation: 'Publish a robots.txt file with crawl guidance and your canonical sitemap URL.' });
-  if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: 'The /sitemap.xml endpoint did not return a valid urlset or sitemapindex.', recommendation: 'Publish a valid XML sitemap containing canonical, indexable URLs.' });
+  if (!sitemapPresent) issues.push({ code: 'sitemap-missing', severity: 'high', title: 'XML sitemap missing or invalid', detail: 'No valid XML sitemap was found at the locations declared in robots.txt or the common sitemap paths checked.', recommendation: 'Publish a valid XML sitemap (urlset or sitemapindex) and add its full URL to robots.txt.' });
   if (sitemapPresent && !sitemapDeclared) issues.push({ code: 'sitemap-not-declared', severity: 'low', title: 'Sitemap not referenced in robots.txt', detail: 'No Sitemap directive was found in robots.txt.', recommendation: 'Add a Sitemap: https://example.com/sitemap.xml line to robots.txt.' });
   if (sitemapBlocked) issues.push({ code: 'robots-block-all', severity: 'critical', title: 'robots.txt appears to block all crawlers', detail: 'A wildcard user-agent block with Disallow: / was detected.', recommendation: 'Review robots.txt rules immediately; this can prevent crawling of the whole site.' });
   if (!pages.length) throw new Error('The auditor could not retrieve any HTML pages. Check that the site is publicly accessible.');
 
-  const first = pages[0];
-  const pageSpeed = await getPageSpeed(first.url);
-  const weights: Record<AuditIssue['severity'], number> = { critical: 18, high: 10, medium: 5, low: 2, info: 0 };
-  const score = Math.max(0, Math.min(100, 100 - issues.reduce((sum, item) => sum + weights[item.severity], 0)));
+  const pageSpeedPromise = getPageSpeed(pages[0].url);
+  onProgress({ stage: 'analyzing', message: `Verifying HTTP status for ${discoveredLinks.size} unique links…`, completedPages: pages.length, totalPages: pages.length || MAX_PAGES });
+  const linkEntries = [...discoveredLinks.entries()];
+  const linkResults: LinkResult[] = new Array(linkEntries.length);
+  let nextLinkIndex = 0;
+  const checkWorker = async () => {
+    while (true) {
+      const index = nextLinkIndex++;
+      if (index >= linkEntries.length) return;
+      const [linkUrl, meta] = linkEntries[index];
+      const started = Date.now();
+      try {
+        let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true, timeoutMs: 1800, maxRedirects: 2 });
+        if (response.status === 405 || response.status === 501) {
+          response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true, timeoutMs: 1800, maxRedirects: 2 });
+        }
+        linkResults[index] = {
+          url: linkUrl, finalUrl: response.url, status: response.status, statusCategory: classifyLinkStatus(response.status),
+          statusText: response.status >= 200 && response.status < 300 ? 'OK' : response.status >= 300 && response.status < 400 ? 'Redirect' : response.status >= 400 ? 'HTTP error' : 'Unknown',
+          statusExplanation: explainHttpStatus(response.status), type: meta.type, sourcePages: [...meta.sourcePages], redirectCount: response.redirectChain?.length || 0,
+          redirectChain: response.redirectChain || [], responseTimeMs: Date.now() - started,
+        };
+      } catch (error) {
+        linkResults[index] = {
+          url: linkUrl, finalUrl: linkUrl, status: 0, statusCategory: 'unreachable', statusText: 'Unreachable', statusExplanation: 'No HTTP status was received. The connection failed, timed out, or was blocked before the server responded.', type: meta.type,
+          sourcePages: [...meta.sourcePages], redirectCount: 0, redirectChain: [], responseTimeMs: Date.now() - started,
+          error: error instanceof Error ? error.message : 'Request failed or timed out.',
+        };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(10, linkEntries.length) }, () => checkWorker()));
+  const brokenLinks = linkResults.filter((link) => ['broken', 'unreachable'].includes(classifyLinkStatus(link.status)));
+  const verificationLinks = linkResults.filter((link) => classifyLinkStatus(link.status) === 'verify');
+  const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || classifyLinkStatus(link.status) === 'redirect');
+  for (const link of verificationLinks) {
+    issues.push({
+      code: 'link-access-restricted', severity: 'low',
+      title: `Link needs manual verification (HTTP ${link.status})`,
+      detail: `HTTP ${link.status}: ${link.statusExplanation} The auditor cannot confirm whether this destination is broken.`,
+      recommendation: 'Open the destination in a normal browser or check it with the site owner before changing or removing the link.',
+      url: link.sourcePages[0],
+    });
+  }
+  for (const link of brokenLinks) {
+    const code = link.status >= 500 ? 'broken-link-server-error' : link.status >= 400 ? 'broken-link-client-error' : 'broken-link-unreachable';
+    issues.push({
+      code, severity: link.status >= 500 || link.status === 0 ? 'high' : 'medium',
+      title: link.status ? `Broken ${link.type} link (HTTP ${link.status})` : `Unreachable ${link.type} link`,
+      detail: `HTTP ${link.status || 'N/A'}: ${link.statusExplanation} ${link.url}${link.error ? ` · Check detail: ${link.error}` : ''} · linked from ${link.sourcePages.length} audited page(s).`,
+      recommendation: 'Update the destination URL, restore the target page, or remove the dead link. Verify the destination manually if the host blocks automated requests.',
+      url: link.sourcePages[0],
+    });
+  }
+  const pageSpeed = await pageSpeedPromise;
+  const weights: Record<AuditIssue['severity'], number> = { critical: 24, high: 12, medium: 5, low: 1, info: 0 };
+  // Normalize repeated page-level findings by coverage so the same missing tag
+  // on ten pages does not subtract the full penalty ten separate times.
+  const pageIssueGroups = new Map<string, Set<string>>();
+  const siteIssueKeys = new Set<string>();
+  for (const issue of issues) {
+    if (issue.code.startsWith('broken-link-')) continue; // Broken links use their own capped penalty below.
+    if (issue.url) {
+      const affected = pageIssueGroups.get(issue.code) || new Set<string>();
+      affected.add(issue.url);
+      pageIssueGroups.set(issue.code, affected);
+    } else siteIssueKeys.add(issue.code);
+  }
+  const pagePenalty = [...pageIssueGroups.entries()].reduce((total, [code, urls]) => {
+    const severity = issues.find((item) => item.code === code)?.severity || 'info';
+    return total + weights[severity] * Math.min(1, urls.size / Math.max(1, pages.length));
+  }, 0);
+  const sitePenalty = [...siteIssueKeys].reduce((total, code) =>
+    total + weights[issues.find((item) => item.code === code)?.severity || 'info'], 0);
+  const brokenLinkPenalty = Math.min(20, brokenLinks.length * 2);
+  const scorePenalty = Math.min(95, pagePenalty + sitePenalty + brokenLinkPenalty);
+  const score = Math.max(5, Math.min(100, Math.round(100 - scorePenalty)));
   const severityCounts = {
     critical: issues.filter((i) => i.severity === 'critical').length,
     high: issues.filter((i) => i.severity === 'high').length,
@@ -345,8 +527,14 @@ export async function runWebsiteSeoAudit(
     auditedUrl: normalizedStart,
     auditedAt: new Date().toISOString(),
     score,
+    scoreBreakdown: { pagePenalty: Math.round(pagePenalty * 10) / 10, sitePenalty, brokenLinkPenalty, note: 'Repeated page-level findings are normalized by affected-page coverage; unavailable PageSpeed metrics are excluded.' },
     grade: score >= 90 ? 'Excellent' : score >= 75 ? 'Good' : score >= 55 ? 'Needs work' : 'Poor',
-    summary: { pagesCrawled: pages.length, totalBytes, robotsPresent, sitemapPresent, robotsStatus, sitemapStatus, severityCounts },
+    summary: { pagesCrawled: pages.length, totalBytes, robotsPresent, sitemapPresent, sitemapUrl, robotsStatus, sitemapStatus, severityCounts,
+      linksChecked: linkResults.length, brokenLinks: brokenLinks.length, verificationRequired: verificationLinks.length, redirectedLinks: redirectedLinks.length,
+      internalLinksChecked: linkResults.filter((link) => link.type === 'internal').length,
+      externalLinksChecked: linkResults.filter((link) => link.type === 'external').length,
+      linkCheckLimit: MAX_LINK_CHECKS },
+    links: linkResults,
     issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
     pages,
     pageSpeed,
