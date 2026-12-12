@@ -4,6 +4,7 @@ import {
   buildCrawlFailureIssue,
   calculateHealthScore,
   classifyLinkStatus,
+  classifyRedirectType,
   classifyPageStatusSeverity,
   explainHttpStatus,
   isHtmlResponse,
@@ -34,6 +35,14 @@ assert.equal(classifyLinkStatus(429), 'verify');
 assert.equal(classifyLinkStatus(503), 'broken');
 assert.equal(classifyLinkStatus(0), 'unreachable');
 assert.equal(classifyLinkStatus(302), 'redirect', 'An unresolved redirect remains a redirect, not a broken link');
+
+assert.equal(classifyRedirectType(301), 'permanent');
+assert.equal(classifyRedirectType(308), 'permanent');
+assert.equal(classifyRedirectType(302), 'temporary');
+assert.equal(classifyRedirectType(307), 'temporary');
+assert.equal(classifyRedirectType(303), 'see-other');
+assert.equal(classifyRedirectType(300), 'other');
+assert.equal(classifyRedirectType(200), 'none');
 
 assert.match(explainHttpStatus(404), /Not Found/);
 assert.match(explainHttpStatus(418), /I'm a teapot/);

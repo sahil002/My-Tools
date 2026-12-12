@@ -11,8 +11,9 @@ export interface AuditProgress {
   currentUrl?: string;
 }
 
-type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number; redirectChain?: string[] };
-type LinkResult = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
+type RedirectHop = { from: string; to: string; status: number; type: 'permanent' | 'temporary' | 'see-other' | 'other'; responseTimeMs: number };
+type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: string; url: string; bytes: number; responseTimeMs?: number; redirectChain?: string[]; redirectHops?: RedirectHop[]; redirectLoop?: boolean; redirectLimitReached?: boolean };
+type LinkResult = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectType: 'permanent' | 'temporary' | 'see-other' | 'other' | 'none'; redirectChain: string[]; redirectHops: RedirectHop[]; redirectLoop: boolean; redirectLimitReached: boolean; responseTimeMs: number; error?: string };
 type AuditIssue = { code: string; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; detail: string; recommendation: string; url?: string };
 type PageResult = {
   url: string; status: number; statusExplanation: string; contentType: string; isHtml: boolean; title: string; description: string; canonical: string;
@@ -94,7 +95,7 @@ function requestPinned(url: URL, address: { address: string; family: number }, m
     };
     const request = transport.request(options, (response) => {
       if (discardBody || method === 'HEAD') {
-        const result: SafeResponse = { status: response.statusCode || 0, headers: response.headers, body: '', url: url.toString(), bytes: 0 };
+        const result: SafeResponse = { status: response.statusCode || 0, headers: response.headers, body: '', url: url.toString(), bytes: 0, responseTimeMs: Date.now() - started };
         response.resume();
         resolve(result);
         return;
@@ -115,6 +116,7 @@ function requestPinned(url: URL, address: { address: string; family: number }, m
         body: Buffer.concat(chunks).toString('utf8'),
         url: url.toString(),
         bytes,
+        responseTimeMs: Date.now() - started,
       }));
     });
     request.setTimeout(timeoutMs, () => request.destroy(new Error('Request timed out.')));
@@ -131,6 +133,8 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { al
   if (!url.hostname || url.hostname.length > 253) throw new Error('Invalid hostname.');
   const allowedOrigin = url.origin;
   const redirectChain: string[] = [];
+  const redirectHops: RedirectHop[] = [];
+  const visitedUrls = new Set<string>([url.toString()]);
   const redirectLimit = options.maxRedirects ?? MAX_REDIRECTS;
   for (let redirect = 0; redirect <= redirectLimit; redirect++) {
     if (!options.allowCrossOriginRedirect && url.origin !== allowedOrigin) throw new Error('Cross-origin redirects are not allowed.');
@@ -138,19 +142,30 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { al
     const response = await requestPinned(url, address, options.method || 'GET', options.discardBody || false, options.timeoutMs || PAGE_TIMEOUT_MS);
     if ([301,302,303,307,308].includes(response.status)) {
       const location = response.headers.location;
-      if (!location) return { ...response, redirectChain };
+      if (!location) return { ...response, redirectChain, redirectHops };
       const nextUrl = new URL(location, url);
-      redirectChain.push(`${url.toString()} [${response.status}] → ${nextUrl.toString()}`);
       if (!['http:', 'https:'].includes(nextUrl.protocol) || nextUrl.username || nextUrl.password) throw new Error('Unsafe redirect target.');
-      if (redirect === redirectLimit) return { ...response, redirectChain };
+      const hopType = response.status === 301 || response.status === 308 ? 'permanent' : response.status === 303 ? 'see-other' : 'temporary';
+      redirectChain.push(`${url.toString()} [${response.status}] → ${nextUrl.toString()}`);
+      redirectHops.push({ from: url.toString(), to: nextUrl.toString(), status: response.status, type: hopType, responseTimeMs: response.responseTimeMs || 0 });
+      if (visitedUrls.has(nextUrl.toString())) return { ...response, url: nextUrl.toString(), redirectChain, redirectHops, redirectLoop: true };
+      if (redirect === redirectLimit) return { ...response, url: nextUrl.toString(), redirectChain, redirectHops, redirectLimitReached: true };
+      visitedUrls.add(nextUrl.toString());
       url = nextUrl;
       continue;
     }
     if (response.bytes > maxBytes) throw new Error('Page exceeded the allowed response size.');
-    return { ...response, redirectChain };
-
+    return { ...response, redirectChain, redirectHops };
   }
   throw new Error('Unable to safely retrieve the requested page.');
+}
+
+export function classifyRedirectType(status: number): 'permanent' | 'temporary' | 'see-other' | 'other' | 'none' {
+  if (status === 301 || status === 308) return 'permanent';
+  if (status === 302 || status === 307) return 'temporary';
+  if (status === 303) return 'see-other';
+  if (status >= 300 && status < 400) return 'other';
+  return 'none';
 }
 
 export function classifyLinkStatus(status: number): 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info' {
@@ -531,24 +546,29 @@ export async function runWebsiteSeoAudit(
       const [linkUrl, meta] = linkEntries[index];
       const started = Date.now();
       try {
-        let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true, timeoutMs: 1800, maxRedirects: 2 });
+        let response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'HEAD', discardBody: true, timeoutMs: 1800, maxRedirects: 5 });
         if (response.status === 405 || response.status === 501) {
-          response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true, timeoutMs: 1800, maxRedirects: 2 });
+          response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true, timeoutMs: 1800, maxRedirects: 5 });
         }
+        const redirectType = classifyRedirectType(response.redirectHops?.[0]?.status || 0);
         linkResults[index] = {
           url: linkUrl, finalUrl: response.url, status: response.status, statusCategory: classifyLinkStatus(response.status),
           statusText: response.status === 418 ? 'Informational test response' : response.status >= 200 && response.status < 300 ? 'OK' : response.status >= 300 && response.status < 400 ? 'Redirect' : response.status >= 400 ? 'HTTP error' : 'Unknown',
-          statusExplanation: explainHttpStatus(response.status), type: meta.type, sourcePages: [...meta.sourcePages], redirectCount: response.redirectChain?.length || 0,
-          redirectChain: response.redirectChain || [], responseTimeMs: Date.now() - started,
-          error: response.status >= 300 && response.status < 400 && (response.redirectChain?.length || 0) >= 2
-            ? `Redirect limit reached after ${response.redirectChain?.length || 0} hop(s); the final destination was not verified.`
-            : response.status >= 300 && response.status < 400 && !response.headers.location
-              ? 'The server returned a redirect status without a Location header.' : undefined,
+          statusExplanation: explainHttpStatus(response.status), type: meta.type, sourcePages: [...meta.sourcePages], redirectCount: response.redirectHops?.length || 0,
+          redirectType, redirectChain: response.redirectChain || [], redirectHops: response.redirectHops || [],
+          redirectLoop: Boolean(response.redirectLoop), redirectLimitReached: Boolean(response.redirectLimitReached),
+          responseTimeMs: Date.now() - started,
+          error: response.redirectLoop
+            ? 'Redirect loop detected. The destination repeatedly points to a URL already visited in this chain.'
+            : response.redirectLimitReached
+              ? `Redirect limit reached after ${response.redirectHops?.length || 0} hop(s); the final destination was not verified.`
+              : response.status >= 300 && response.status < 400 && !response.headers.location
+                ? 'The server returned a redirect status without a Location header.' : undefined,
         };
       } catch (error) {
         linkResults[index] = {
           url: linkUrl, finalUrl: linkUrl, status: 0, statusCategory: 'unreachable', statusText: 'Unreachable', statusExplanation: 'No HTTP status was received. The connection failed, timed out, or was blocked before the server responded.', type: meta.type,
-          sourcePages: [...meta.sourcePages], redirectCount: 0, redirectChain: [], responseTimeMs: Date.now() - started,
+          sourcePages: [...meta.sourcePages], redirectCount: 0, redirectType: 'none', redirectChain: [], redirectHops: [], redirectLoop: false, redirectLimitReached: false, responseTimeMs: Date.now() - started,
           error: error instanceof Error ? error.message : 'Request failed or timed out.',
         };
       }
@@ -559,6 +579,26 @@ export async function runWebsiteSeoAudit(
   const verificationLinks = linkResults.filter((link) => classifyLinkStatus(link.status) === 'verify');
   const unreachableLinks = linkResults.filter((link) => classifyLinkStatus(link.status) === 'unreachable');
   const redirectedLinks = linkResults.filter((link) => link.redirectCount > 0 || classifyLinkStatus(link.status) === 'redirect');
+  for (const link of linkResults.filter((item) => item.redirectLoop)) {
+    issues.push({
+      code: 'redirect-loop', severity: 'high',
+      title: 'Redirect loop detected',
+      detail: `${link.url} enters a redirect loop after ${link.redirectCount} hop(s). The final destination could not be reached. Chain: ${link.redirectChain.join(' | ')}`,
+      recommendation: 'Break the loop by updating redirect rules so every URL resolves to one final destination without pointing back to a previously visited URL.',
+      url: link.sourcePages[0],
+    });
+  }
+  for (const link of linkResults.filter((item) => item.redirectCount > 1 && !item.redirectLoop)) {
+    issues.push({
+      code: 'redirect-chain', severity: 'low',
+      title: `Redirect chain detected (${link.redirectCount} hops)`,
+      detail: `${link.url} passes through ${link.redirectCount} redirects before reaching ${link.finalUrl}. ${link.redirectHops.map((hop) => `HTTP ${hop.status} ${hop.from} → ${hop.to}`).join(' | ')}`,
+      recommendation: link.type === 'internal'
+        ? 'Update internal links to point directly to the final destination and reduce redirect hops.'
+        : 'Where you control the referring page, use the final destination directly. Confirm that the final destination is the intended page.',
+      url: link.sourcePages[0],
+    });
+  }
   for (const link of verificationLinks) {
     issues.push({
       code: 'link-access-restricted', severity: 'low',
@@ -608,7 +648,7 @@ export async function runWebsiteSeoAudit(
       linksChecked: linkResults.length, brokenLinks: brokenLinks.length, verificationRequired: verificationLinks.length, unreachableLinks: unreachableLinks.length, redirectedLinks: redirectedLinks.length,
       internalLinksChecked: linkResults.filter((link) => link.type === 'internal').length,
       externalLinksChecked: linkResults.filter((link) => link.type === 'external').length,
-      linkCheckLimit: MAX_LINK_CHECKS },
+      linkCheckLimit: MAX_LINK_CHECKS, redirectChains: linkResults.filter((link) => link.redirectCount > 1).length, redirectLoops: linkResults.filter((link) => link.redirectLoop).length, permanentRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'permanent').length, 0), temporaryRedirects: linkResults.reduce((count, link) => count + link.redirectHops.filter((hop) => hop.type === 'temporary' || hop.type === 'see-other').length, 0) },
     links: linkResults,
     issues: issues.sort((a,b) => weights[b.severity] - weights[a.severity]),
     pages,
