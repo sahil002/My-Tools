@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { analyzeSitemap } from '../api/_lib/sitemapAnalysis';
 import {
   attr,
   buildCrawlFailureIssue,
@@ -108,5 +109,49 @@ const severeScore = calculateHealthScore(Array.from({ length: 100 }, (_, index) 
   url: 'https://example.com/' + index,
 })), 100, 100);
 assert.ok(severeScore.score >= 0 && severeScore.score <= 100, 'Health score remains within its defined 0–100 range');
+
+
+const sitemapFixtures = new Map<string, { status: number; body: string; contentType?: string; redirectHops?: Array<{ status: number; from: string; to: string }> }>();
+sitemapFixtures.set('https://example.com/sitemap.xml', {
+  status: 200, contentType: 'application/xml',
+  body: '<?xml version="1.0"?><sitemapindex><sitemap><loc>https://example.com/pages.xml</loc></sitemap><sitemap><loc>https://example.com/blog.xml</loc></sitemap></sitemapindex>',
+});
+sitemapFixtures.set('https://example.com/pages.xml', {
+  status: 200, contentType: 'application/xml',
+  body: '<urlset><url><loc>https://example.com/ok</loc><lastmod>2026-12-01</lastmod></url><url><loc>https://example.com/gone</loc><lastmod>not-a-date</lastmod></url><url><loc>https://example.com/redirect</loc></url><url><loc>https://example.com/ok</loc></url><url><loc>https://other.example/path</loc></url><url><lastmod>2026-01-01</lastmod></url></urlset>',
+});
+sitemapFixtures.set('https://example.com/blog.xml', {
+  status: 200, contentType: 'application/xml',
+  body: '<urlset><url><loc>https://example.com/blog/post</loc></url></urlset>',
+});
+const sitemapResult = await analyzeSitemap('https://example.com', 'Sitemap: https://example.com/sitemap.xml', async (url, _maxBytes, options) => {
+  if (options?.method === 'HEAD' || options?.method === 'GET') {
+    if (url.endsWith('/ok') || url.endsWith('/blog/post')) return { status: 200, headers: {}, body: '', url, bytes: 0 };
+    if (url.endsWith('/gone')) return { status: 404, headers: {}, body: '', url, bytes: 0 };
+    if (url.endsWith('/redirect')) return { status: 200, headers: {}, body: '', url: 'https://example.com/final', bytes: 0, redirectHops: [{ status: 301, from: url, to: 'https://example.com/final' }] };
+  }
+  const fixture = sitemapFixtures.get(url);
+  if (!fixture) throw new Error('Unexpected fixture URL: ' + url);
+  return { status: fixture.status, headers: { 'content-type': fixture.contentType || 'application/xml' }, body: fixture.body, url, bytes: fixture.body.length, redirectHops: fixture.redirectHops };
+});
+assert.equal(sitemapResult.summary.sitemapFiles, 3, 'Sitemap index and its child sitemap files are all inspected');
+assert.equal(sitemapResult.summary.sitemapIndexCount, 1);
+assert.equal(sitemapResult.summary.urlsetCount, 2);
+assert.equal(sitemapResult.summary.totalUrls, 4, 'Unique same-origin URLs are retained');
+assert.equal(sitemapResult.summary.duplicateUrls, 1, 'Duplicate loc entries are detected');
+assert.equal(sitemapResult.summary.crossOriginUrls, 1, 'Cross-origin URL entries are reported and excluded');
+assert.equal(sitemapResult.summary.invalidLocs, 1, 'Missing loc entries are reported');
+assert.equal(sitemapResult.summary.invalidLastmod, 1, 'Malformed lastmod values are detected');
+assert.equal(sitemapResult.summary.brokenUrls, 1, 'HTTP 404 sitemap URLs are counted as broken');
+assert.equal(sitemapResult.summary.redirectedUrls, 1, 'Redirected sitemap URLs are counted');
+assert.equal(sitemapResult.summary.urlsChecked, 4);
+assert.ok(sitemapResult.issues.some((issue) => issue.code === 'sitemap-duplicate-urls'));
+assert.ok(sitemapResult.issues.some((issue) => issue.code === 'sitemap-broken-urls'));
+
+const malformedSitemap = await analyzeSitemap('https://example.com', '', async (url) => ({
+  status: 200, headers: { 'content-type': 'text/html' }, body: '<html>not xml</html>', url, bytes: 20,
+}));
+assert.equal(malformedSitemap.files[0]?.kind, 'unknown');
+assert.ok(malformedSitemap.issues.some((issue) => issue.code === 'sitemap-invalid-xml-root'));
 
 console.log('SEO auditor HTML parsing, HTTP status and health-score tests passed.');
