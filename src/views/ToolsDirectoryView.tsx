@@ -116,8 +116,8 @@ export function ToolsDirectoryView() {
   return (
     <div className="space-y-8 sm:space-y-10">
       <SEOHelmet
-        title="Explore Tools – All Calculators, Converters & Utilities"
-        description="Browse calculators, converters, text tools, date and time utilities, education tools, and developer tools in one place."
+        title="Online Tools & Calculators"
+        description="Browse free calculators, converters, text tools, date utilities, education resources and developer tools in one place."
         canonicalPath="/tools"
         schema={directorySchema}
       />

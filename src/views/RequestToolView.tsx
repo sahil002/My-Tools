@@ -127,8 +127,8 @@ export function RequestToolView() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
       <SEOHelmet
-        title="Request a Tool – Online Calculators & Utilities Directory"
-        description="Suggest a calculator, converter, or developer utility to our team. Community requests directly shape our roadmap."
+        title="Request a Tool"
+        description="Suggest a calculator, converter or online utility. Share your idea and help shape the next PRBSolver tools."
         canonicalPath="/request-a-tool"
       />
 
