@@ -10,6 +10,25 @@ const RouterContext = createContext<RouterContextType>({
   navigate: () => {},
 });
 
+function normalizeAppHref(href: string): string {
+  try {
+    const url = new URL(href);
+    const hostname = url.hostname.toLowerCase();
+    const isPrbSolverHost = hostname === 'www.prbsolver.com' || hostname === 'prbsolver.com';
+    const isOwnVercelDeployment = hostname.startsWith('my-tools-') && hostname.endsWith('.vercel.app');
+
+    // Keep app navigation host-independent. This prevents preview/deployment
+    // URLs from leaking into rendered internal links or production crawling.
+    if (isPrbSolverHost || isOwnVercelDeployment) {
+      return `${url.pathname}${url.search}${url.hash}` || '/';
+    }
+  } catch {
+    // Relative paths and non-URL values are already suitable for app navigation.
+  }
+
+  return href;
+}
+
 function getResolvedPath(): string {
   if (typeof window === 'undefined') return '/';
   
@@ -81,7 +100,8 @@ interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
 
 export function Link({ href, children, className = '', activeClassName = '', ...props }: LinkProps) {
   const { currentPath, navigate } = useRouter();
-  const isActive = currentPath === href || (href !== '/' && currentPath.startsWith(href));
+  const appHref = normalizeAppHref(href);
+  const isActive = currentPath === appHref || (appHref !== '/' && currentPath.startsWith(appHref));
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (props.onClick) {
@@ -95,18 +115,18 @@ export function Link({ href, children, className = '', activeClassName = '', ...
       !e.altKey &&
       !e.ctrlKey &&
       !e.shiftKey &&
-      !href.startsWith('http') &&
-      !href.startsWith('mailto:')
+      !appHref.startsWith('http') &&
+      !appHref.startsWith('mailto:')
     ) {
       e.preventDefault();
-      navigate(href);
+      navigate(appHref);
     }
   };
 
   const combinedClass = `${className} ${isActive && activeClassName ? activeClassName : ''}`.trim();
 
   return (
-    <a href={href} onClick={handleClick} className={combinedClass} {...props}>
+    <a href={appHref} onClick={handleClick} className={combinedClass} {...props}>
       {children}
     </a>
   );
