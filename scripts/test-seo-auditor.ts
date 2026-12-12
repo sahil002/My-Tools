@@ -187,6 +187,7 @@ assert.equal(googleAllowed.matchedRule?.type, 'allow');
 const robotsReport = analyzeRobotsTxt('https://example.com', 200, robotsFixture, [
   'https://example.com/private/secret',
   'https://example.com/public/',
+  'https://example.com/google-only/page',
 ]);
 assert.equal(robotsReport.summary.blockedUrls, 1);
 assert.equal(robotsReport.summary.allowedUrls, 1);
