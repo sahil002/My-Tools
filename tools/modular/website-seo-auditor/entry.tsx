@@ -16,7 +16,7 @@ type AuditResult = {
   success: boolean; auditedUrl: string; auditedAt: string; score: number; grade: string;
   scoreBreakdown?: { pagePenalty: number; sitePenalty: number; brokenLinkPenalty: number; note: string };
   summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; unreachableLinks: number; redirectedLinks: number; redirectChains: number; redirectLoops: number; permanentRedirects: number; temporaryRedirects: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
-  issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[];
+  issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[]; sitemapAnalysis?: any;
   pageSpeed: { available: boolean; statusCode?: number; retryable?: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
   disclaimer: string;
 };
@@ -67,6 +67,17 @@ function createReportPdf(result: AuditResult): Blob {
     ]),
     'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.robotsStatus || 'N/A'),
     'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.sitemapStatus || 'N/A'),
+    ...(result.sitemapAnalysis ? [
+      '',
+      'ADVANCED SITEMAP ANALYSIS',
+      'Sitemap files: ' + result.sitemapAnalysis.summary.sitemapFiles + ' | Index files: ' + result.sitemapAnalysis.summary.sitemapIndexCount + ' | URL sets: ' + result.sitemapAnalysis.summary.urlsetCount,
+      'URLs discovered: ' + result.sitemapAnalysis.summary.totalUrls + ' | Unique: ' + result.sitemapAnalysis.summary.uniqueUrls + ' | Checked: ' + result.sitemapAnalysis.summary.urlsChecked,
+      'Duplicates: ' + result.sitemapAnalysis.summary.duplicateUrls + ' | Invalid loc: ' + result.sitemapAnalysis.summary.invalidLocs + ' | Cross-origin: ' + result.sitemapAnalysis.summary.crossOriginUrls + ' | Invalid lastmod: ' + result.sitemapAnalysis.summary.invalidLastmod,
+      'URL results — broken: ' + result.sitemapAnalysis.summary.brokenUrls + ' | Redirected: ' + result.sitemapAnalysis.summary.redirectedUrls + ' | Unverified: ' + result.sitemapAnalysis.summary.unreachableUrls,
+      ...result.sitemapAnalysis.files.map((file: any) => 'SITEMAP ' + file.kind + ' | HTTP ' + (file.status || 'N/A') + ' | ' + file.urlCount + ' entries | ' + file.url + (file.error ? ' | ' + file.error : '')),
+      ...result.sitemapAnalysis.urls.map((item: any) => 'URL ' + item.statusCategory.toUpperCase() + ' | HTTP ' + (item.status || 'N/A') + ' | ' + item.url + (item.finalUrl !== item.url ? ' -> ' + item.finalUrl : '') + (item.lastmod ? ' | lastmod ' + item.lastmod : '')),
+      'Analysis truncated: ' + (result.sitemapAnalysis.summary.truncated ? 'Yes' : 'No'),
+    ] : []),
     'Critical: ' + result.summary.severityCounts.critical + ' | High: ' + result.summary.severityCounts.high +
       ' | Medium: ' + result.summary.severityCounts.medium + ' | Low: ' + result.summary.severityCounts.low,
     '',
@@ -425,6 +436,34 @@ export default function WebsiteSeoAuditorModule() {
             </article>)}
             {!result.summary.redirectedLinks && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">No redirects were found in the checked links.</p>}
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 className="font-semibold">Advanced Sitemap Analysis</h2><p className="mt-1 text-xs text-[#6D6582]">XML structure, sitemap index files, URL quality, duplicate entries and live HTTP checks.</p></div>
+            <span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[10px] font-semibold text-[#6D28D9]">{result.sitemapAnalysis?.summary?.sitemapFiles || 0} sitemap file(s)</span>
+          </div>
+          {result.sitemapAnalysis ? <>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">URLs found</p><p className="mt-1 text-xl font-bold tabular-nums text-[#1E1035]">{result.sitemapAnalysis.summary.totalUrls}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Duplicates</p><p className={`mt-1 text-xl font-bold tabular-nums ${result.sitemapAnalysis.summary.duplicateUrls ? 'text-amber-600' : 'text-[#1E1035]'}`}>{result.sitemapAnalysis.summary.duplicateUrls}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Broken URLs</p><p className={`mt-1 text-xl font-bold tabular-nums ${result.sitemapAnalysis.summary.brokenUrls ? 'text-red-600' : 'text-[#1E1035]'}`}>{result.sitemapAnalysis.summary.brokenUrls}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Redirected</p><p className="mt-1 text-xl font-bold tabular-nums text-[#1E1035]">{result.sitemapAnalysis.summary.redirectedUrls}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Invalid lastmod</p><p className="mt-1 text-xl font-bold tabular-nums text-[#1E1035]">{result.sitemapAnalysis.summary.invalidLastmod}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[10px] text-[#6D6582]">Checked</p><p className="mt-1 text-xl font-bold tabular-nums text-[#1E1035]">{result.sitemapAnalysis.summary.urlsChecked}/{result.sitemapAnalysis.summary.totalUrls}</p></div>
+            </div>
+            <div className="mt-5">
+              <h3 className="text-xs font-semibold text-[#1E1035]">Sitemap structure</h3>
+              <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-2">Sitemap file</th><th className="px-3 py-2">Structure</th><th className="px-3 py-2">HTTP</th><th className="px-3 py-2">Entries</th><th className="px-3 py-2">Size</th></tr></thead><tbody>{result.sitemapAnalysis.files.map((file: any) => <tr key={file.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[380px] px-3 py-3"><a href={file.url} target="_blank" rel="noreferrer" className="break-all text-[#7C3AED] hover:underline">{file.url}</a>{file.error && <p className="mt-1 text-[10px] text-red-600">{file.error}</p>}</td><td className="px-3 py-3 capitalize">{file.kind}</td><td className="px-3 py-3 tabular-nums">{file.status || 'N/A'}</td><td className="px-3 py-3 tabular-nums">{file.urlCount}</td><td className="px-3 py-3 tabular-nums">{formatBytes(file.bytes)}</td></tr>)}</tbody></table></div>
+              {!result.sitemapAnalysis.files.length && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">No sitemap file could be retrieved from the declared or standard sitemap locations.</p>}
+            </div>
+            <div className="mt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-semibold text-[#1E1035]">Sitemap URL checks</h3><span className="text-[10px] text-[#9D95B3]">Up to 40 URLs checked per free audit</span></div>
+              <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-2">URL</th><th className="px-3 py-2">HTTP result</th><th className="px-3 py-2">Redirects</th><th className="px-3 py-2">Last modified</th></tr></thead><tbody>{result.sitemapAnalysis.urls.map((item: any) => <tr key={item.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[430px] px-3 py-3"><a href={item.url} target="_blank" rel="noreferrer" className="break-all text-[#7C3AED] hover:underline">{item.url}</a>{item.error && <p className="mt-1 break-all text-[10px] text-amber-700">{item.error}</p>}</td><td className="px-3 py-3"><span className={`font-semibold ${item.statusCategory === 'broken' ? 'text-red-600' : item.statusCategory === 'ok' ? 'text-emerald-700' : 'text-amber-700'}`}>{item.status ? 'HTTP ' + item.status : 'Unverified'} · {item.statusCategory}</span></td><td className="px-3 py-3 tabular-nums">{item.redirectCount}</td><td className="px-3 py-3">{item.lastmod || 'Not supplied'}</td></tr>)}</tbody></table></div>
+              {!result.sitemapAnalysis.urls.length && <p className="mt-2 rounded-lg bg-[#FAF9FE] p-3 text-xs text-[#6D6582]">No sitemap URLs were available for live status checks.</p>}
+            </div>
+            {result.sitemapAnalysis.summary.truncated && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-[11px] leading-5 text-amber-800">This sitemap is larger than the free audit safety limits. The report shows the inspected portion only; it does not claim a complete scan.</p>}
+          </> : <p className="mt-3 text-xs text-[#6D6582]">Advanced sitemap details were not returned by this audit.</p>}
         </section>
 
         <section className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
