@@ -4,7 +4,7 @@ import { Activity, AlertCircle, AlertTriangle, ArrowUpRight, CheckCircle2, Clock
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 type AuditIssue = { code: string; severity: Severity; title: string; detail: string; recommendation: string; url?: string };
-type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
+type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditPage = {
   url: string; status: number; statusExplanation: string; contentType: string; isHtml: boolean; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
@@ -14,7 +14,7 @@ type AuditPage = {
 type AuditResult = {
   success: boolean; auditedUrl: string; auditedAt: string; score: number; grade: string;
   scoreBreakdown?: { pagePenalty: number; sitePenalty: number; brokenLinkPenalty: number; note: string };
-  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
+  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; unreachableLinks: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
   issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[];
   pageSpeed: { available: boolean; statusCode?: number; retryable?: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
   disclaimer: string;
@@ -44,15 +44,19 @@ function createReportPdf(result: AuditResult): Blob {
     'Website: ' + result.auditedUrl,
     'Audited: ' + new Date(result.auditedAt).toLocaleString(),
     'SEO Health Score: ' + result.score + '/100 (' + result.grade + ')',
+    ...(result.scoreBreakdown ? ['Score deductions — page findings: ' + result.scoreBreakdown.pagePenalty + ' | site-wide: ' + result.scoreBreakdown.sitePenalty + ' | broken links: ' + result.scoreBreakdown.brokenLinkPenalty, 'Scoring: ' + result.scoreBreakdown.note] : []),
     '',
     'SUMMARY',
     'Pages crawled: ' + result.summary.pagesCrawled,
-    'Links checked: ' + result.summary.linksChecked + ' | Broken: ' + result.summary.brokenLinks + ' | Needs manual verification: ' + result.summary.verificationRequired + ' | Redirected: ' + result.summary.redirectedLinks,
+    'Links checked: ' + result.summary.linksChecked + ' | Confirmed broken: ' + result.summary.brokenLinks + ' | Needs manual verification: ' + result.summary.verificationRequired + ' | No response: ' + result.summary.unreachableLinks + ' | Redirected: ' + result.summary.redirectedLinks,
     'Internal links: ' + result.summary.internalLinksChecked + ' | External links: ' + result.summary.externalLinksChecked,
-    ...result.links.filter((link) => link.status === 0 || link.status >= 400).slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
+    ...result.links.filter((link) => link.statusCategory === 'broken').slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
+    ...result.links.filter((link) => link.statusCategory === 'verify').slice(0, 20).flatMap((link) => ['MANUAL VERIFICATION HTTP ' + link.status, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
+    ...result.links.filter((link) => link.statusCategory === 'unreachable').slice(0, 20).flatMap((link) => ['UNVERIFIED — NO HTTP RESPONSE', '   Detail: ' + (link.error || link.statusExplanation), '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
+    ...result.links.filter((link) => link.statusCategory === 'info').slice(0, 20).flatMap((link) => ['INFORMATIONAL HTTP ' + link.status, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.redirectCount > 0).slice(0, 15).map((link) => 'REDIRECT ' + link.redirectCount + ' hop(s) | ' + link.url + ' | Final: ' + link.finalUrl),
-    'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing'),
-    'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing'),
+    'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.robotsStatus || 'N/A'),
+    'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.sitemapStatus || 'N/A'),
     'Critical: ' + result.summary.severityCounts.critical + ' | High: ' + result.summary.severityCounts.high +
       ' | Medium: ' + result.summary.severityCounts.medium + ' | Low: ' + result.summary.severityCounts.low,
     '',
@@ -60,6 +64,7 @@ function createReportPdf(result: AuditResult): Blob {
     result.pageSpeed.available
       ? 'PageSpeed score: ' + (result.pageSpeed.performanceScore ?? 'N/A') + '/100'
       : (result.pageSpeed.error || 'PageSpeed metrics unavailable'),
+    'PageSpeed API status: ' + (result.pageSpeed.statusCode ? 'HTTP ' + result.pageSpeed.statusCode : 'No HTTP status received'),
     'LCP: ' + (result.pageSpeed.metrics?.lcpMs == null ? 'N/A' : Math.round(result.pageSpeed.metrics.lcpMs) + ' ms'),
     'CLS: ' + (result.pageSpeed.metrics?.cls == null ? 'N/A' : result.pageSpeed.metrics.cls.toFixed(3)),
     'INP: ' + (result.pageSpeed.metrics?.inpMs == null ? 'N/A' : Math.round(result.pageSpeed.metrics.inpMs) + ' ms'),
@@ -131,6 +136,7 @@ export default function WebsiteSeoAuditorModule() {
   const [running, setRunning] = useState(false);
   const [features, setFeatures] = useState<FeatureState[]>([]);
   const [featuresLoaded, setFeaturesLoaded] = useState(false);
+  const [linkFilter, setLinkFilter] = useState<'all' | 'broken' | 'verify' | 'unreachable' | 'redirect' | 'ok' | 'info'>('all');
 
   useEffect(() => {
     let active = true;
@@ -149,6 +155,38 @@ export default function WebsiteSeoAuditorModule() {
   const canAudit = featuresLoaded && enabled('seo-auditor.basic-audit');
   const canExport = enabled('seo-auditor.pdf-export');
   const issueCounts = result?.summary.severityCounts;
+  const issueGroups = useMemo(() => {
+    if (!result) return [];
+    const groups = new Map<string, { issue: AuditIssue; urls: string[]; count: number }>();
+    for (const issue of result.issues) {
+      const key = issue.code + '|' + issue.severity;
+      const current = groups.get(key);
+      if (current) {
+        current.count += 1;
+        if (issue.url && !current.urls.includes(issue.url)) current.urls.push(issue.url);
+      } else {
+        groups.set(key, { issue, urls: issue.url ? [issue.url] : [], count: 1 });
+      }
+    }
+    return Array.from(groups.values()).sort((a, b) => {
+      const order: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+      return order[a.issue.severity] - order[b.issue.severity] || a.issue.title.localeCompare(b.issue.title);
+    });
+  }, [result]);
+
+  const highPriorityCount = (issueCounts?.critical || 0) + (issueCounts?.high || 0);
+  const lowPriorityCount = issueCounts?.low || 0;
+  const manualCheckCount = result?.summary.verificationRequired || 0;
+  const unverifiedLinkCount = result?.summary.unreachableLinks || 0;
+  const redirectCount = result?.summary.redirectedLinks || 0;
+  const informationalLinkCount = result?.links.filter((link) => link.statusCategory === 'info').length || 0;
+
+  const visibleLinks = useMemo(() => {
+    if (!result || linkFilter === 'all') return result?.links || [];
+    if (linkFilter === 'redirect') return result.links.filter((link) => link.statusCategory === 'redirect' || link.redirectCount > 0);
+    if (linkFilter === 'unreachable') return result.links.filter((link) => link.statusCategory === 'unreachable');
+    return result.links.filter((link) => link.statusCategory === linkFilter);
+  }, [result, linkFilter]);
 
   const runAudit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -238,40 +276,72 @@ export default function WebsiteSeoAuditorModule() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/>{error}</div>}
 
       {running && progress && <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6" aria-live="polite">
-        <div className="flex items-center gap-3"><Loader2 className="h-5 w-5 animate-spin text-[#7C3AED]"/><div><h2 className="font-semibold text-[#1E1035]">Audit in progress</h2><p className="mt-0.5 text-sm text-[#6D6582]">{progress.message}</p></div></div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F5F3FF]"><div className="h-full rounded-full bg-[#7C3AED] transition-all" style={{ width: Math.max(5, progress.totalPages ? progress.completedPages / progress.totalPages * 100 : 5) + '%' }}/></div>
+        <div className="flex items-center gap-3"><Loader2 className="h-5 w-5 animate-spin text-[#7C3AED]"/><div><h2 className="font-semibold text-[#1E1035]">Checking your website</h2><p className="mt-0.5 text-sm text-[#6D6582]">{progress.message}</p></div></div>
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">{[{key:'validating',label:'Validate URL'},{key:'connecting',label:'Discover'},{key:'crawling',label:'Check pages'},{key:'analyzing',label:'Analyze'},{key:'complete',label:'Build report'}].map((step,index) => { const stages=['validating','connecting','crawling','analyzing','complete']; const active=stages.indexOf(progress.stage)>=index; return <div key={step.key} className={`rounded-lg px-2 py-2 text-center text-[10px] font-semibold ${active ? 'bg-[#F5F3FF] text-[#6D28D9]' : 'bg-[#FAF9FE] text-[#9D95B3]'}`}>{index+1}. {step.label}</div>; })}</div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#F5F3FF]"><div className="h-full rounded-full bg-[#7C3AED] transition-all" style={{ width: Math.max(5, progress.totalPages ? progress.completedPages / progress.totalPages * 100 : 5) + '%' }}/></div>
         {progress.currentUrl && <p className="mt-2 break-all text-[11px] text-[#9D95B3]">{progress.currentUrl}</p>}
       </section>}
 
       {result && <div className="space-y-5">
+        <section className="overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white">
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#6D28D9]">Audit complete</span><span className="text-xs text-[#9D95B3]">{new Date(result.auditedAt).toLocaleString()}</span></div>
+              <h2 className="mt-3 text-lg font-bold text-[#1E1035]">Your website audit at a glance</h2>
+              <p className="mt-1 max-w-2xl break-all text-xs text-[#6D6582]">{result.auditedUrl}</p>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6D6582]">{result.score >= 90 && highPriorityCount === 0 && result.issues.length === 0 ? 'Excellent result. No technical issues were detected in the pages and links checked.' : result.score >= 80 && highPriorityCount === 0 ? `Your website is in good technical shape. ${lowPriorityCount ? `${lowPriorityCount} low-priority recommendation(s) remain.` : 'No high-priority issues were found.'}` : result.score >= 55 ? 'Your website has some issues worth addressing. Start with the critical and high-priority findings below.' : 'Several important issues were detected. Work through the highest-priority findings first, then run the audit again.'}</p>
+              <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
+                <span className="rounded-lg bg-red-50 px-2.5 py-1.5 font-semibold text-red-700">{highPriorityCount} high priority</span>
+                <span className="rounded-lg bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800">{manualCheckCount} manual checks</span>
+                <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700">{unverifiedLinkCount} unverified links</span>
+                <span className="rounded-lg bg-[#F5F3FF] px-2.5 py-1.5 font-semibold text-[#6D28D9]">{redirectCount} redirects found</span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-4 rounded-2xl bg-[#FAF9FE] p-4 sm:min-w-[190px] sm:flex-col sm:gap-2">
+              <div className={`flex h-20 w-20 items-center justify-center rounded-full border-[6px] border-[#DDD6FE] bg-white text-2xl font-bold tabular-nums ${scoreColor}`}>{result.score}</div>
+              <div className="sm:text-center"><p className="text-sm font-bold text-[#1E1035]">{result.grade}</p><p className="text-[10px] text-[#6D6582]">Technical health / 100</p></div>
+            </div>
+          </div>
+          <div className="grid gap-px border-t border-[#EDE9FE] bg-[#EDE9FE] sm:grid-cols-3">
+            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What to do first</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">{highPriorityCount > 0 ? 'Fix critical and high-priority issues' : lowPriorityCount > 0 ? `Review ${lowPriorityCount} low-priority recommendation(s)` : 'No fixes needed from this audit'}</p></div>
+            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">What needs checking</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">{manualCheckCount + unverifiedLinkCount > 0 ? `Check ${manualCheckCount + unverifiedLinkCount} link(s) manually` : 'No links need manual verification'}</p></div>
+            <div className="bg-white px-5 py-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[#9D95B3]">Informational only</p><p className="mt-1 text-xs font-semibold text-[#1E1035]">{redirectCount + informationalLinkCount > 0 ? `Review ${redirectCount} redirect(s) and ${informationalLinkCount} informational response(s)` : 'No redirects or informational responses'}</p></div>
+          </div>
+        </section>
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Website health score</p><div className={`mt-2 text-4xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="text-base text-[#9D95B3]">/100</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.grade}</p><p className="mt-2 text-[10px] leading-4 text-[#9D95B3]">Score uses affected-page coverage, not a raw count of repeated findings. PageSpeed availability is excluded from the score.</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Website health score</p><div className={`mt-2 text-4xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="text-base text-[#9D95B3]">/100</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.grade}</p><details className="mt-2 text-[10px] leading-4 text-[#6D6582]"><summary className="cursor-pointer font-semibold text-[#7C3AED]">How is this score calculated?</summary><p className="mt-2">Page findings: −{result.scoreBreakdown?.pagePenalty ?? "—"} · Site-wide findings: −{result.scoreBreakdown?.sitePenalty ?? "—"} · Broken links: −{result.scoreBreakdown?.brokenLinkPenalty ?? "—"}.</p><p className="mt-1">{result.scoreBreakdown?.note || "Findings are weighted by severity and page coverage. Unavailable PageSpeed data is excluded."}</p></details></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Pages crawled</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.summary.pagesCrawled}</div><p className="mt-1 text-xs text-[#6D6582]">Maximum 10 in free beta</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Critical &amp; high issues</p><div className="mt-2 text-4xl font-bold tabular-nums text-red-600">{(issueCounts?.critical || 0) + (issueCounts?.high || 0)}</div><p className="mt-1 text-xs text-[#6D6582]">Prioritize these first</p></article>
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights' : 'Metrics unavailable'}</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights · mobile lab data' : result.pageSpeed.statusCode === 429 ? 'Temporarily rate-limited · not included in score' : result.pageSpeed.statusCode ? `Measurement unavailable · HTTP ${result.pageSpeed.statusCode}` : 'Measurement unavailable · not included in score'}</p></article>
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Links verified</p><div className="mt-2 text-3xl font-bold tabular-nums text-[#1E1035]">{result.summary.linksChecked}</div><p className="mt-1 text-xs text-[#6D6582]">Unique links · max {result.summary.linkCheckLimit}</p></article>
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Broken links</p><div className={`mt-2 text-3xl font-bold tabular-nums ${result.summary.brokenLinks ? 'text-red-600' : 'text-emerald-600'}`}>{result.summary.brokenLinks}</div><p className="mt-1 text-xs text-[#6D6582]">Confirmed broken links: {result.summary.brokenLinks} · manual verification: {result.summary.verificationRequired}</p></article>
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Redirecting links</p><div className="mt-2 text-3xl font-bold tabular-nums text-amber-600">{result.summary.redirectedLinks}</div><p className="mt-1 text-xs text-[#6D6582]">Redirect hops detected</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Confirmed broken links</p><div className={`mt-2 text-3xl font-bold tabular-nums ${result.summary.brokenLinks ? 'text-red-600' : 'text-emerald-600'}`}>{result.summary.brokenLinks}</div><p className="mt-1 text-xs text-[#6D6582]">Only confirmed 4xx/5xx errors are counted here</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Redirects found</p><div className="mt-2 text-3xl font-bold tabular-nums text-amber-600">{result.summary.redirectedLinks}</div><p className="mt-1 text-xs text-[#6D6582]">URLs that point to another destination</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Link coverage</p><div className="mt-2 text-3xl font-bold tabular-nums text-[#1E1035]">{result.summary.internalLinksChecked}<span className="text-sm text-[#9D95B3]"> / {result.summary.externalLinksChecked}</span></div><p className="mt-1 text-xs text-[#6D6582]">Internal / external links</p></article>
         </section>
 
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Link health &amp; HTTP verification</h2><p className="mt-1 text-xs text-[#6D6582]">Actual server responses for unique links found on audited pages.</p></div><span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[10px] font-semibold text-[#6D28D9]">10 concurrent checks</span></div>
-          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Destination</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Redirects</th><th className="px-3 py-3 font-semibold">Response</th><th className="px-3 py-3 font-semibold">Found on</th></tr></thead><tbody>{result.links.map((link) => <tr key={link.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[340px] px-3 py-3"><a href={link.url} target="_blank" rel="noreferrer" className="break-all font-medium text-[#7C3AED] hover:underline">{link.url}</a>{link.error && <p className="mt-1 break-words text-[10px] text-red-600">{link.error}</p>}<details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#6D6582]">View link details &amp; redirect chain</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.sourcePages.map((source) => <li key={source} className="break-all">Source: {source}</li>)}</ul><ol className="mt-1 list-decimal space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.redirectChain.map((hop, i) => <li key={i} className="break-all">{hop}</li>)}<li className="break-all">Final: {link.finalUrl}</li></ol></details></td><td className="px-3 py-3 capitalize">{link.type}</td><td className="px-3 py-3"><span className={`rounded-full border px-2 py-1 font-bold ${link.statusCategory === 'verify' ? 'border-amber-200 bg-amber-50 text-amber-700' : link.status === 0 || link.status >= 400 ? 'border-red-200 bg-red-50 text-red-700' : link.redirectCount ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{link.status ? `HTTP ${link.status}` : '—'} {link.statusText}</span><p className="mt-2 max-w-[240px] leading-4 text-[10px] text-[#6D6582]">{link.statusExplanation}</p></td><td className="px-3 py-3 tabular-nums">{link.redirectCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(link.responseTimeMs)}</td><td className="px-3 py-3">{link.sourcePages.length} page(s)</td></tr>)}</tbody></table></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Link health</h2><p className="mt-1 text-xs text-[#6D6582]">Every result is grouped by what it means, so you can decide what needs action.</p></div><span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[10px] font-semibold text-[#6D28D9]">{result.summary.linksChecked} of up to {result.summary.linkCheckLimit} checked</span></div>
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter link results">{[{key:'all',label:'All links',count:result.links.length},{key:'broken',label:'Confirmed broken',count:result.summary.brokenLinks},{key:'verify',label:'Manual check',count:result.summary.verificationRequired},{key:'unreachable',label:'Unverified',count:result.summary.unreachableLinks},{key:'redirect',label:'Redirects',count:result.summary.redirectedLinks},{key:'ok',label:'Working',count:result.links.filter((link)=>link.statusCategory==='ok').length},{key:'info',label:'Informational',count:result.links.filter((link)=>link.statusCategory==='info').length}].map((item)=> <button key={item.key} type="button" onClick={()=>setLinkFilter(item.key as typeof linkFilter)} aria-pressed={linkFilter===item.key} className={`rounded-lg border px-3 py-2 text-[11px] font-semibold transition-colors ${linkFilter===item.key ? 'border-[#7C3AED] bg-[#F5F3FF] text-[#6D28D9]' : 'border-[#EDE9FE] bg-white text-[#6D6582] hover:bg-[#FAF9FE]'}`}>{item.label} <span className="ml-1 tabular-nums opacity-70">{item.count}</span></button>)}</div>
+          <p className="mt-3 text-[11px] text-[#6D6582]">Showing {visibleLinks.length} result(s). Redirects and access restrictions are not automatically broken links; no-response results are unverified.</p>
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Destination</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Redirects</th><th className="px-3 py-3 font-semibold">Response</th><th className="px-3 py-3 font-semibold">Found on</th></tr></thead><tbody>{visibleLinks.map((link) => <tr key={link.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[340px] px-3 py-3"><a href={link.url} target="_blank" rel="noreferrer" className="break-all font-medium text-[#7C3AED] hover:underline">{link.url}</a>{link.error && <p className="mt-1 break-words text-[10px] text-amber-700">{link.error}</p>}<details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#6D6582]">View link details &amp; redirect chain</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.sourcePages.map((source) => <li key={source} className="break-all">Source: {source}</li>)}</ul><ol className="mt-1 list-decimal space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.redirectChain.map((hop, i) => <li key={i} className="break-all">{hop}</li>)}<li className="break-all">Final: {link.finalUrl}</li></ol></details></td><td className="px-3 py-3 capitalize">{link.type}</td><td className="px-3 py-3"><span className={`rounded-full border px-2 py-1 font-bold ${link.statusCategory === 'verify' || link.statusCategory === 'unreachable' ? 'border-amber-200 bg-amber-50 text-amber-700' : link.statusCategory === 'info' ? 'border-slate-200 bg-slate-50 text-slate-700' : link.statusCategory === 'broken' ? 'border-red-200 bg-red-50 text-red-700' : link.statusCategory === 'redirect' || link.redirectCount ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{link.status ? `HTTP ${link.status}` : '—'} {link.statusText}</span><p className="mt-2 max-w-[240px] leading-4 text-[10px] text-[#6D6582]">{link.statusExplanation}</p></td><td className="px-3 py-3 tabular-nums">{link.redirectCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(link.responseTimeMs)}</td><td className="px-3 py-3">{link.sourcePages.length} page(s)</td></tr>)}</tbody></table></div>
           {!result.links.length && <p className="mt-4 rounded-xl bg-[#FAF9FE] p-4 text-sm text-[#6D6582]">No eligible HTTP links were found in the audited pages.</p>}
           {result.links.length >= result.summary.linkCheckLimit && <p className="mt-3 text-[10px] text-[#9D95B3]">The free beta checked the first {result.summary.linkCheckLimit} unique links discovered. Additional links may remain unchecked.</p>}
-          <p className="mt-3 text-[10px] text-[#9D95B3]">HTTP 401 (login required), 403 (access forbidden) and 429 (rate limited) are marked for manual verification rather than counted as confirmed broken links. Bot protection can also affect automated checks.</p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            <div className="rounded-xl bg-red-50 p-3"><p className="text-xs font-bold text-red-800">Confirmed broken</p><p className="mt-1 text-[11px] leading-4 text-red-900">The server returned a confirmed 4xx/5xx error. Review the URL and repair or remove it.</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><p className="text-xs font-bold text-amber-800">Manual / unverified</p><p className="mt-1 text-[11px] leading-4 text-amber-900">Access restrictions, timeouts or network blocks mean the auditor cannot confirm the destination. Check it in a browser.</p></div>
+            <div className="rounded-xl bg-[#F5F3FF] p-3"><p className="text-xs font-bold text-[#6D28D9]">Redirect / information</p><p className="mt-1 text-[11px] leading-4 text-[#51406F]">The URL points elsewhere or returned an informational response. Review the final destination; it is not automatically broken.</p></div>
+          </div>
         </section>
 
         <section className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Technical checks</h2><CheckCircle2 className="h-5 w-5 text-[#7C3AED]"/></div>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">robots.txt</p><p className={`mt-1 text-sm font-semibold ${result.summary.robotsPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.robotsPresent ? 'Available' : 'Missing'}</p></div>
-              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">XML sitemap</p><p className={`mt-1 text-sm font-semibold ${result.summary.sitemapPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.sitemapPresent ? 'Available' : 'Missing'}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">robots.txt</p><p className={`mt-1 text-sm font-semibold ${result.summary.robotsPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.robotsPresent ? 'Available' : 'Missing'}</p><p className="mt-1 text-[10px] text-[#6D6582]">{result.summary.robotsStatus ? 'HTTP ' + result.summary.robotsStatus : 'No response received'}</p></div>
+              <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">XML sitemap</p><p className={`mt-1 text-sm font-semibold ${result.summary.sitemapPresent ? 'text-emerald-700' : 'text-red-600'}`}>{result.summary.sitemapPresent ? 'Available' : 'Missing'}</p><p className="mt-1 text-[10px] text-[#6D6582]">{result.summary.sitemapStatus ? 'Response: HTTP ' + result.summary.sitemapStatus : 'No valid sitemap response'}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">Total transferred</p><p className="mt-1 text-sm font-semibold">{formatBytes(result.summary.totalBytes)}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">Audited at</p><p className="mt-1 text-sm font-semibold">{new Date(result.auditedAt).toLocaleTimeString()}</p></div>
             </div>
@@ -285,24 +355,35 @@ export default function WebsiteSeoAuditorModule() {
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">FCP</p><p className="mt-1 text-lg font-semibold">{formatMs(result.pageSpeed.metrics?.fcpMs)}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">TBT</p><p className="mt-1 text-lg font-semibold">{formatMs(result.pageSpeed.metrics?.tbtMs)}</p></div>
             </div> : <p className="mt-4 text-sm text-[#6D6582]">{result.pageSpeed.error || 'PageSpeed Insights did not return lab metrics.'}</p>}
-            <p className="mt-3 text-[10px] text-[#9D95B3]">Lighthouse lab measurements; these are not field Core Web Vitals from real visitors. A PageSpeed HTTP error is returned by Google's measurement API, not necessarily by the audited website.</p>
+            <p className="mt-3 text-[10px] text-[#9D95B3]">Lighthouse lab measurements; these are not field Core Web Vitals from real visitors. A PageSpeed HTTP error (for example, 429 Too Many Requests) comes from Google's measurement API, not your website. Unavailable measurements do not reduce the SEO health score.</p>
           </article>
         </section>
 
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h2 className="font-semibold">Prioritized recommendations</h2><p className="mt-1 text-xs text-[#6D6582]">{result.issues.length} issue(s) found · sorted by severity</p></div><button onClick={downloadPdf} disabled={!canExport} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-2.5 text-xs font-semibold text-[#6D28D9] disabled:opacity-40"><Download className="h-4 w-4"/> Download PDF report</button></div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h2 className="font-semibold">Prioritized recommendations</h2><p className="mt-1 text-xs text-[#6D6582]">{result.issues.length} findings across {result.pages.length} checked HTML page(s) · {issueGroups.length} grouped issue types · sorted by priority</p></div><button onClick={downloadPdf} disabled={!canExport} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-2.5 text-xs font-semibold text-[#6D28D9] disabled:opacity-40"><Download className="h-4 w-4"/> Download PDF report</button></div>
           {!canExport && <p className="mt-2 text-xs text-[#9D95B3]">PDF export is currently disabled by the administrator.</p>}
           <div className="mt-4 space-y-3">
-            {result.issues.map((issue, index) => <article key={issue.code + issue.url + index} className="rounded-xl border border-[#EDE9FE] p-4">
-              <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${severityStyles[issue.severity]}`}>{issue.severity}</span><h3 className="text-sm font-semibold">{issue.title}</h3></div>
+            {issueGroups.map(({ issue, urls, count }) => <article key={issue.code + issue.severity} className="rounded-xl border border-[#EDE9FE] p-4">
+              <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${severityStyles[issue.severity]}`}>{issue.severity}</span><h3 className="text-sm font-semibold">{issue.title}</h3><span className="ml-auto rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[10px] font-semibold text-[#6D28D9]">{count} occurrence(s) · {urls.length} page(s)</span></div>
               <div className="mt-2 flex flex-wrap items-center gap-2"><code className="rounded bg-[#F5F3FF] px-2 py-1 text-[10px] text-[#6D28D9]">{issue.code}</code></div><p className="mt-2 text-xs leading-5 text-[#6D6582]">{issue.detail}</p>
               <p className="mt-2 text-xs leading-5 text-[#1E1035]"><strong>Recommended fix:</strong> {issue.recommendation}</p>
-              {issue.url && <a href={issue.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 break-all text-[11px] text-[#7C3AED] hover:underline">{issue.url}<ExternalLink className="h-3 w-3 shrink-0"/></a>}
+              {urls.length > 0 && <details className="mt-3 rounded-lg bg-[#FAF9FE] p-3"><summary className="cursor-pointer text-[11px] font-semibold text-[#6D28D9]">View affected page(s) ({urls.length})</summary><ul className="mt-2 space-y-2">{urls.map((url) => <li key={url}><a href={url} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1 break-all text-[11px] text-[#7C3AED] hover:underline">{url}<ExternalLink className="mt-0.5 h-3 w-3 shrink-0"/></a></li>)}</ul></details>}
             </article>)}
             {!result.issues.length && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">No technical issues were detected in the checked pages.</p>}
           </div>
         </section>
 
+        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
+          <h2 className="font-semibold">HTTP status code guide</h2>
+          <p className="mt-1 text-xs leading-5 text-[#6D6582]">Each HTTP code is the response returned by the server for that exact page or link. It tells you what a visitor, browser or search crawler received.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl bg-emerald-50 p-3"><p className="text-sm font-bold text-emerald-800">2xx · Success</p><p className="mt-1 text-[11px] leading-4 text-emerald-900">The request worked. 200 OK means the page or resource was served successfully.</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><p className="text-sm font-bold text-amber-800">3xx · Redirect</p><p className="mt-1 text-[11px] leading-4 text-amber-900">The URL points elsewhere. 301 is a permanent move; 302 is temporary.</p></div>
+            <div className="rounded-xl bg-orange-50 p-3"><p className="text-sm font-bold text-orange-800">4xx · Request / access</p><p className="mt-1 text-[11px] leading-4 text-orange-900">The URL or access was rejected. 404 means not found; 403 means forbidden; 429 means rate limited.</p></div>
+            <div className="rounded-xl bg-red-50 p-3"><p className="text-sm font-bold text-red-800">5xx · Server error</p><p className="mt-1 text-[11px] leading-4 text-red-900">The website or upstream server failed. 500 is an internal error; 503 means temporarily unavailable.</p></div>
+          </div>
+          <p className="mt-3 text-[10px] leading-4 text-[#9D95B3]">Not every 4xx is a confirmed broken page: 401/403 may be intentional access control, 429 may be temporary rate limiting, and 418 is often a custom/test response. Check the explanation beside each result.</p>
+        </section>
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
           <h2 className="font-semibold">Page-by-page results</h2>
           <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
