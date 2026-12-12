@@ -32,12 +32,14 @@ The first working audit flow is now connected:
 - Best-effort Google PageSpeed Insights mobile Lighthouse score and lab signals.
 - Severity-ranked recommendations, page-by-page results, and a client-generated downloadable PDF.
 - Redirect analysis for checked links, including each HTTP hop, permanent/temporary redirect type, final destination, redirect chains, loop detection, and PDF reporting.
+- Advanced sitemap analysis: discovers sitemap files from robots.txt and common paths, follows sitemap indexes, validates XML structure and loc entries, detects duplicate/cross-origin URLs and malformed lastmod values, and checks up to 40 sitemap URLs for HTTP errors and redirects. Results are included in the dashboard and PDF report.
 - Free quota of 5 audits per IP per day; page responses are capped at 10 MB each and 50 MB total.
 
 ## Security and limits
 
 - The server resolves each requested hostname and pins the HTTP request to a validated public IP; private/reserved IP ranges and unsafe redirects are rejected.
 - The crawler stays on the submitted origin and has bounded redirects, per-page timeouts, page count, and byte budgets.
+- Sitemap inspection is capped at 10 sitemap files, 5,000 URL entries and 40 live URL checks per audit. Cross-origin sitemap files and URL entries are reported rather than fetched.
 - The endpoint checks the admin-managed feature configuration and persistent daily quota before crawling.
 - Do not treat Lighthouse lab metrics as field Core Web Vitals or a Google ranking prediction.
 
