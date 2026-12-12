@@ -500,6 +500,7 @@ export async function runWebsiteSeoAudit(
   const pageIssueGroups = new Map<string, Set<string>>();
   const siteIssueKeys = new Set<string>();
   for (const issue of issues) {
+    if (issue.code.startsWith('broken-link-')) continue; // Broken links use their own capped penalty below.
     if (issue.url) {
       const affected = pageIssueGroups.get(issue.code) || new Set<string>();
       affected.add(issue.url);
