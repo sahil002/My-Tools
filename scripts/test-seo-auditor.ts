@@ -137,7 +137,8 @@ const sitemapResult = await analyzeSitemap('https://example.com', 'Sitemap: http
 assert.equal(sitemapResult.summary.sitemapFiles, 3, 'Sitemap index and its child sitemap files are all inspected');
 assert.equal(sitemapResult.summary.sitemapIndexCount, 1);
 assert.equal(sitemapResult.summary.urlsetCount, 2);
-assert.equal(sitemapResult.summary.totalUrls, 4, 'Unique same-origin URLs are retained');
+assert.equal(sitemapResult.summary.totalUrls, 5, 'Valid same-origin URL entries include the duplicate entry');
+assert.equal(sitemapResult.summary.uniqueUrls, 4, 'Unique same-origin URLs are counted separately');
 assert.equal(sitemapResult.summary.duplicateUrls, 1, 'Duplicate loc entries are detected');
 assert.equal(sitemapResult.summary.crossOriginUrls, 1, 'Cross-origin URL entries are reported and excluded');
 assert.equal(sitemapResult.summary.invalidLocs, 1, 'Missing loc entries are reported');
