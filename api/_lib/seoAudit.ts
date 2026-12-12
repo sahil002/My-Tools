@@ -15,7 +15,7 @@ type SafeResponse = { status: number; headers: http.IncomingHttpHeaders; body: s
 type LinkResult = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditIssue = { code: string; severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; title: string; detail: string; recommendation: string; url?: string };
 type PageResult = {
-  url: string; status: number; statusExplanation: string; title: string; description: string; canonical: string;
+  url: string; status: number; statusExplanation: string; contentType: string; isHtml: boolean; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
   imagesMissingAlt: number; internalLinks: number; externalLinks: number;
   wordCount: number; responseTimeMs: number; bytes: number; issues: AuditIssue[];
@@ -222,6 +222,36 @@ function addIssue(issues: AuditIssue[], issue: AuditIssue) { issues.push(issue);
 function analyzePage(url: string, response: SafeResponse): PageResult {
   const html = response.body;
   const pageIssues: AuditIssue[] = [];
+  const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const isHtml = /^(text\/html|application\/xhtml\+xml)$/.test(contentType);
+  if (response.status >= 400) {
+    addIssue(pageIssues, {
+      code: 'http-status',
+      severity: response.status >= 500 ? 'critical' : 'high',
+      title: 'Page returns an error status',
+      detail: `HTTP ${response.status}: ${explainHttpStatus(response.status)}`,
+      recommendation: 'Restore the page or remove/update links that point to it.',
+      url,
+    });
+  }
+  if (!isHtml) {
+    pageIssues.push({
+      code: 'non-html-resource',
+      severity: 'info',
+      title: 'Non-HTML resource — SEO tags not evaluated',
+      detail: `The server returned ${contentType || 'an unspecified content type'}. Title, meta description, headings and viewport checks apply to HTML pages, so they were skipped for this resource.`,
+      recommendation: 'No HTML SEO changes are required for a JSON, XML, image or plain-text endpoint. Check its HTTP status and intended purpose instead.',
+      url,
+    });
+    return {
+      url, status: response.status, statusExplanation: explainHttpStatus(response.status),
+      contentType: contentType || 'unknown', isHtml: false,
+      title: 'Non-HTML resource', description: '', canonical: '', robots: '',
+      h1Count: 0, h2Count: 0, imageCount: 0, imagesMissingAlt: 0,
+      internalLinks: 0, externalLinks: 0, wordCount: 0, responseTimeMs: 0,
+      bytes: response.bytes, issues: pageIssues,
+    };
+  }
   const title = decodeEntities((html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim());
   const description = metaContent(html, 'description');
   const robots = metaContent(html, 'robots') || metaContent(html, 'googlebot');
@@ -266,7 +296,7 @@ function analyzePage(url: string, response: SafeResponse): PageResult {
     add('header-noindex', 'critical', 'HTTP header blocks indexing', String(response.headers['x-robots-tag']), 'Remove the noindex X-Robots-Tag if the page should be indexed.');
   }
   return {
-    url, status: response.status, statusExplanation: explainHttpStatus(response.status), title, description, canonical, robots, h1Count, h2Count,
+    url, status: response.status, statusExplanation: explainHttpStatus(response.status), contentType: contentType || 'text/html', isHtml: true, title, description, canonical, robots, h1Count, h2Count,
     imageCount: imageTags.length, imagesMissingAlt, internalLinks, externalLinks,
     wordCount, responseTimeMs: 0, bytes: response.bytes, issues: pageIssues,
   };
