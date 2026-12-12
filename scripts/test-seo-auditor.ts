@@ -14,6 +14,8 @@ assert.equal(classifyLinkStatus(204), 'ok');
 assert.equal(classifyLinkStatus(301), 'redirect');
 assert.equal(classifyLinkStatus(399), 'redirect');
 assert.equal(classifyLinkStatus(404), 'broken');
+assert.equal(classifyLinkStatus(403), 'verify');
+assert.equal(classifyLinkStatus(429), 'verify');
 assert.equal(classifyLinkStatus(503), 'broken');
 assert.equal(classifyLinkStatus(0), 'unreachable');
 
