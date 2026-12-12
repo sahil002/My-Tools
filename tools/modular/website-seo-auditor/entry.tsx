@@ -4,18 +4,19 @@ import { Activity, AlertCircle, AlertTriangle, ArrowUpRight, CheckCircle2, Clock
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 type AuditIssue = { code: string; severity: Severity; title: string; detail: string; recommendation: string; url?: string };
-type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
+type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditPage = {
-  url: string; status: number; title: string; description: string; canonical: string;
+  url: string; status: number; statusExplanation: string; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
   imagesMissingAlt: number; internalLinks: number; externalLinks: number;
   wordCount: number; responseTimeMs: number; bytes: number; issues: AuditIssue[];
 };
 type AuditResult = {
   success: boolean; auditedUrl: string; auditedAt: string; score: number; grade: string;
-  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
+  scoreBreakdown?: { pagePenalty: number; sitePenalty: number; brokenLinkPenalty: number; note: string };
+  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
   issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[];
-  pageSpeed: { available: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
+  pageSpeed: { available: boolean; statusCode?: number; retryable?: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
   disclaimer: string;
 };
 type Progress = { stage: string; message: string; completedPages: number; totalPages: number; currentUrl?: string };
@@ -48,7 +49,7 @@ function createReportPdf(result: AuditResult): Blob {
     'Pages crawled: ' + result.summary.pagesCrawled,
     'Links checked: ' + result.summary.linksChecked + ' | Broken: ' + result.summary.brokenLinks + ' | Redirected: ' + result.summary.redirectedLinks,
     'Internal links: ' + result.summary.internalLinksChecked + ' | External links: ' + result.summary.externalLinksChecked,
-    ...result.links.filter((link) => link.status === 0 || link.status >= 400).slice(0, 35).map((link) => 'BROKEN ' + (link.status || 'UNREACHABLE') + ' | ' + link.url + ' | Source: ' + link.sourcePages[0]),
+    ...result.links.filter((link) => link.status === 0 || link.status >= 400).slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.redirectCount > 0).slice(0, 15).map((link) => 'REDIRECT ' + link.redirectCount + ' hop(s) | ' + link.url + ' | Final: ' + link.finalUrl),
     'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing'),
     'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing'),
@@ -72,7 +73,7 @@ function createReportPdf(result: AuditResult): Blob {
       '',
     ]),
     'PAGE-BY-PAGE SUMMARY',
-    ...result.pages.map((page) => page.status + ' | ' + page.title + ' | ' + page.url +
+    ...result.pages.map((page) => 'HTTP ' + page.status + ' — ' + page.statusExplanation + ' | ' + page.title + ' | ' + page.url +
       ' | H1: ' + page.h1Count + ' | Images missing alt: ' + page.imagesMissingAlt +
       ' | Issues: ' + page.issues.length),
     '',
@@ -243,7 +244,7 @@ export default function WebsiteSeoAuditorModule() {
 
       {result && <div className="space-y-5">
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Website health score</p><div className={`mt-2 text-4xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="text-base text-[#9D95B3]">/100</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.grade}</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Website health score</p><div className={`mt-2 text-4xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="text-base text-[#9D95B3]">/100</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.grade}</p><p className="mt-2 text-[10px] leading-4 text-[#9D95B3]">Repeated issues across pages are normalized. Unavailable PageSpeed data is not counted as a website failure.</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Pages crawled</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.summary.pagesCrawled}</div><p className="mt-1 text-xs text-[#6D6582]">Maximum 10 in free beta</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Critical &amp; high issues</p><div className="mt-2 text-4xl font-bold tabular-nums text-red-600">{(issueCounts?.critical || 0) + (issueCounts?.high || 0)}</div><p className="mt-1 text-xs text-[#6D6582]">Prioritize these first</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Mobile PageSpeed</p><div className="mt-2 text-4xl font-bold tabular-nums">{result.pageSpeed.performanceScore ?? '—'}<span className="text-base text-[#9D95B3]">{result.pageSpeed.performanceScore == null ? '' : '/100'}</span></div><p className="mt-1 text-xs text-[#6D6582]">{result.pageSpeed.available ? 'Google PageSpeed Insights' : 'Metrics unavailable'}</p></article>
@@ -258,7 +259,7 @@ export default function WebsiteSeoAuditorModule() {
 
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Link health &amp; HTTP verification</h2><p className="mt-1 text-xs text-[#6D6582]">Actual server responses for unique links found on audited pages.</p></div><span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[10px] font-semibold text-[#6D28D9]">10 concurrent checks</span></div>
-          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Destination</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Redirects</th><th className="px-3 py-3 font-semibold">Response</th><th className="px-3 py-3 font-semibold">Found on</th></tr></thead><tbody>{result.links.map((link) => <tr key={link.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[340px] px-3 py-3"><a href={link.url} target="_blank" rel="noreferrer" className="break-all font-medium text-[#7C3AED] hover:underline">{link.url}</a>{link.error && <p className="mt-1 break-words text-[10px] text-red-600">{link.error}</p>}<details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#6D6582]">View link details &amp; redirect chain</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.sourcePages.map((source) => <li key={source} className="break-all">Source: {source}</li>)}</ul><ol className="mt-1 list-decimal space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.redirectChain.map((hop, i) => <li key={i} className="break-all">{hop}</li>)}<li className="break-all">Final: {link.finalUrl}</li></ol></details></td><td className="px-3 py-3 capitalize">{link.type}</td><td className="px-3 py-3"><span className={`rounded-full border px-2 py-1 font-bold ${link.status === 0 || link.status >= 400 ? 'border-red-200 bg-red-50 text-red-700' : link.redirectCount ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{link.status || '—'} {link.statusText}</span></td><td className="px-3 py-3 tabular-nums">{link.redirectCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(link.responseTimeMs)}</td><td className="px-3 py-3">{link.sourcePages.length} page(s)</td></tr>)}</tbody></table></div>
+          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Destination</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Redirects</th><th className="px-3 py-3 font-semibold">Response</th><th className="px-3 py-3 font-semibold">Found on</th></tr></thead><tbody>{result.links.map((link) => <tr key={link.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[340px] px-3 py-3"><a href={link.url} target="_blank" rel="noreferrer" className="break-all font-medium text-[#7C3AED] hover:underline">{link.url}</a>{link.error && <p className="mt-1 break-words text-[10px] text-red-600">{link.error}</p>}<details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#6D6582]">View link details &amp; redirect chain</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.sourcePages.map((source) => <li key={source} className="break-all">Source: {source}</li>)}</ul><ol className="mt-1 list-decimal space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.redirectChain.map((hop, i) => <li key={i} className="break-all">{hop}</li>)}<li className="break-all">Final: {link.finalUrl}</li></ol></details></td><td className="px-3 py-3 capitalize">{link.type}</td><td className="px-3 py-3"><span className={`rounded-full border px-2 py-1 font-bold ${link.status === 0 || link.status >= 400 ? 'border-red-200 bg-red-50 text-red-700' : link.redirectCount ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{link.status ? `HTTP ${link.status}` : '—'} {link.statusText}</span><p className="mt-2 max-w-[240px] leading-4 text-[10px] text-[#6D6582]">{link.statusExplanation}</p></td><td className="px-3 py-3 tabular-nums">{link.redirectCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(link.responseTimeMs)}</td><td className="px-3 py-3">{link.sourcePages.length} page(s)</td></tr>)}</tbody></table></div>
           {!result.links.length && <p className="mt-4 rounded-xl bg-[#FAF9FE] p-4 text-sm text-[#6D6582]">No eligible HTTP links were found in the audited pages.</p>}
           {result.links.length >= result.summary.linkCheckLimit && <p className="mt-3 text-[10px] text-[#9D95B3]">The free beta checked the first {result.summary.linkCheckLimit} unique links discovered. Additional links may remain unchecked.</p>}
           <p className="mt-3 text-[10px] text-[#9D95B3]">Some websites block automated HEAD/GET requests. An unreachable result can reflect bot protection or rate limiting; verify manually before changing a link.</p>
@@ -283,7 +284,7 @@ export default function WebsiteSeoAuditorModule() {
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">FCP</p><p className="mt-1 text-lg font-semibold">{formatMs(result.pageSpeed.metrics?.fcpMs)}</p></div>
               <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-xs text-[#6D6582]">TBT</p><p className="mt-1 text-lg font-semibold">{formatMs(result.pageSpeed.metrics?.tbtMs)}</p></div>
             </div> : <p className="mt-4 text-sm text-[#6D6582]">{result.pageSpeed.error || 'PageSpeed Insights did not return lab metrics.'}</p>}
-            <p className="mt-3 text-[10px] text-[#9D95B3]">Lighthouse lab measurements; these are not field Core Web Vitals from real visitors.</p>
+            <p className="mt-3 text-[10px] text-[#9D95B3]">Lighthouse lab measurements; these are not field Core Web Vitals from real visitors. A PageSpeed HTTP error is returned by Google's measurement API, not necessarily by the audited website.</p>
           </article>
         </section>
 
@@ -293,7 +294,7 @@ export default function WebsiteSeoAuditorModule() {
           <div className="mt-4 space-y-3">
             {result.issues.map((issue, index) => <article key={issue.code + issue.url + index} className="rounded-xl border border-[#EDE9FE] p-4">
               <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${severityStyles[issue.severity]}`}>{issue.severity}</span><h3 className="text-sm font-semibold">{issue.title}</h3></div>
-              <p className="mt-2 text-xs leading-5 text-[#6D6582]">{issue.detail}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><code className="rounded bg-[#F5F3FF] px-2 py-1 text-[10px] text-[#6D28D9]">{issue.code}</code></div><p className="mt-2 text-xs leading-5 text-[#6D6582]">{issue.detail}</p>
               <p className="mt-2 text-xs leading-5 text-[#1E1035]"><strong>Recommended fix:</strong> {issue.recommendation}</p>
               {issue.url && <a href={issue.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 break-all text-[11px] text-[#7C3AED] hover:underline">{issue.url}<ExternalLink className="h-3 w-3 shrink-0"/></a>}
             </article>)}
@@ -305,7 +306,7 @@ export default function WebsiteSeoAuditorModule() {
           <h2 className="font-semibold">Page-by-page results</h2>
           <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
             <thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Page</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">H1</th><th className="px-3 py-3 font-semibold">Images missing alt</th><th className="px-3 py-3 font-semibold">Load time</th><th className="px-3 py-3 font-semibold">Issues</th></tr></thead>
-            <tbody>{result.pages.map((page) => <tr key={page.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[360px] px-3 py-3"><p className="font-semibold text-[#1E1035]">{page.title || 'Untitled page'}</p><a href={page.url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[#7C3AED] hover:underline">{page.url}</a></td><td className="px-3 py-3 tabular-nums">{page.status}</td><td className="px-3 py-3 tabular-nums">{page.h1Count}</td><td className="px-3 py-3 tabular-nums">{page.imagesMissingAlt}/{page.imageCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(page.responseTimeMs)}</td><td className="px-3 py-3 tabular-nums">{page.issues.length}</td></tr>)}</tbody>
+            <tbody>{result.pages.map((page) => <tr key={page.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[360px] px-3 py-3"><p className="font-semibold text-[#1E1035]">{page.title || 'Untitled page'}</p><a href={page.url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[#7C3AED] hover:underline">{page.url}</a></td><td className="px-3 py-3 tabular-nums"><span className={`font-semibold ${page.status >= 400 ? 'text-red-600' : 'text-[#1E1035]'}`}>HTTP {page.status}</span><p className="mt-1 max-w-[230px] whitespace-normal text-[10px] leading-4 text-[#6D6582]">{page.statusExplanation}</p></td><td className="px-3 py-3 tabular-nums">{page.h1Count}</td><td className="px-3 py-3 tabular-nums">{page.imagesMissingAlt}/{page.imageCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(page.responseTimeMs)}</td><td className="px-3 py-3 tabular-nums">{page.issues.length}</td></tr>)}</tbody>
           </table></div>
         </section>
         <p className="text-[11px] leading-5 text-[#9D95B3]">{result.disclaimer}</p>
