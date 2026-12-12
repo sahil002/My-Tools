@@ -51,7 +51,7 @@ assert.match(crossOriginCrawl.title, /redirects outside this website/);
 assert.match(crossOriginCrawl.recommendation, /No page-level SEO penalty/);
 const timedOutCrawl = buildCrawlFailureIssue('Request timed out.', 'https://example.com/slow');
 assert.equal(timedOutCrawl.severity, 'info', 'Crawl timeouts are unverified, not confirmed SEO errors');
-assert.match(timedOutCrawl.detail, /not a confirmed SEO error/);
+assert.match(timedOutCrawl.detail, /not treated as a confirmed SEO error/);
 
 const repeatedPageIssues = Array.from({ length: 10 }, (_, index) => ({
   code: 'missing-description',
