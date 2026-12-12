@@ -53,8 +53,8 @@ function createReportPdf(result: AuditResult): Blob {
     'Internal links: ' + result.summary.internalLinksChecked + ' | External links: ' + result.summary.externalLinksChecked,
     ...result.links.filter((link) => link.status === 0 || link.status >= 400).slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.redirectCount > 0).slice(0, 15).map((link) => 'REDIRECT ' + link.redirectCount + ' hop(s) | ' + link.url + ' | Final: ' + link.finalUrl),
-    'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing'),
-    'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing'),
+    'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.robotsStatus || 'N/A'),
+    'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.sitemapStatus || 'N/A'),
     'Critical: ' + result.summary.severityCounts.critical + ' | High: ' + result.summary.severityCounts.high +
       ' | Medium: ' + result.summary.severityCounts.medium + ' | Low: ' + result.summary.severityCounts.low,
     '',
