@@ -153,7 +153,6 @@ export async function analyzeSitemap(
     if (!/(application\/(?:xml|xhtml\+xml)|text\/xml)/i.test(contentType) && !/\.xml(?:\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
       issues.push({ code: 'sitemap-content-type', severity: 'low', title: 'Unexpected sitemap content type', detail: 'The sitemap response uses ' + (contentType || 'no Content-Type header') + ' instead of an XML content type.', recommendation: 'Serve sitemap files with application/xml or text/xml.', url: sitemapUrl });
     }
-    }
     if (!isValidXmlDocument(xml, kind)) {
       file.error = 'The XML document appears incomplete or malformed.';
       issues.push({ code: 'sitemap-malformed-xml', severity: 'high', title: 'Sitemap XML appears malformed', detail: 'The ' + kind + ' root element is not properly closed or the XML structure appears incomplete.', recommendation: 'Validate the XML syntax, close all elements and escape reserved XML characters such as ampersands.', url: sitemapUrl });
