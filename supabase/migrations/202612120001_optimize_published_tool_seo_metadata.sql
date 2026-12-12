@@ -3,7 +3,7 @@
 UPDATE public.tools
 SET
   seo_title = 'Compound Interest Calculator | PRBSolver',
-  seo_description = 'Estimate compound growth from an initial deposit and monthly contributions. Compare compounding settings and view projected balance, deposits and interest earned.',
+  seo_description = 'Estimate compound growth from an initial deposit and monthly contributions. Compare compounding settings and view your projected balance, deposits and interest.',
   updated_at = now()
 WHERE slug = 'compound-interest-calculator';
 
