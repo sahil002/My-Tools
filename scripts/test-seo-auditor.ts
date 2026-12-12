@@ -29,7 +29,7 @@ assert.match(explainHttpStatus(404), /Not Found/);
 assert.match(explainHttpStatus(418), /I'm a teapot/);
 assert.match(explainHttpStatus(429), /rate-limiting/);
 assert.match(explainHttpStatus(503), /Service Unavailable/);
-assert.equal(classifyPageStatusSeverity(418), 'medium');
+assert.equal(classifyPageStatusSeverity(418), 'info');
 assert.equal(classifyPageStatusSeverity(429), 'medium');
 assert.equal(classifyPageStatusSeverity(404), 'high');
 assert.equal(classifyPageStatusSeverity(410), 'high');
@@ -55,6 +55,16 @@ const oneBrokenLink = calculateHealthScore([{
   url: 'https://example.com/',
 }], 1, 1);
 assert.equal(oneBrokenLink.score, 99, 'Broken link penalty is not deducted a second time as a page issue');
+
+const accessRestrictedLink = calculateHealthScore([{
+  code: 'link-access-restricted',
+  severity: 'low' as const,
+  title: 'Needs verification',
+  detail: 'HTTP 403',
+  recommendation: 'Check manually',
+  url: 'https://example.com/',
+}], 1, 0);
+assert.equal(accessRestrictedLink.score, 100, 'Unconfirmed 401/403/429 link responses do not reduce health score');
 
 const severeScore = calculateHealthScore(Array.from({ length: 100 }, (_, index) => ({
   code: 'noindex',
