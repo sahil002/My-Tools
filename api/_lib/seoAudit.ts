@@ -223,7 +223,7 @@ function analyzePage(url: string, response: SafeResponse): PageResult {
   const html = response.body;
   const pageIssues: AuditIssue[] = [];
   const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-  const isHtml = /^(text\/html|application\/xhtml\+xml)$/.test(contentType);
+  const isHtml = contentType ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType) : /<html\\b|<!doctype\\s+html/i.test(html);
   if (response.status >= 400) {
     addIssue(pageIssues, {
       code: 'http-status',
