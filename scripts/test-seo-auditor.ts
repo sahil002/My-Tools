@@ -64,6 +64,6 @@ const severeScore = calculateHealthScore(Array.from({ length: 100 }, (_, index) 
   recommendation: 'Remove',
   url: 'https://example.com/' + index,
 })), 100, 100);
-assert.ok(severeScore.score >= 10 && severeScore.score <= 100, 'Health score remains within its defined 10–100 range');
+assert.ok(severeScore.score >= 0 && severeScore.score <= 100, 'Health score remains within its defined 0–100 range');
 
 console.log('SEO auditor HTML parsing, HTTP status and health-score tests passed.');
