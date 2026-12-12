@@ -214,7 +214,7 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
   const sitePenalty = [...siteKeys].reduce((sum, code) =>
     sum + weights[issues.find((item) => item.code === code)?.severity || 'info'], 0);
   const brokenLinkPenalty = Math.min(15, Math.max(0, brokenLinkCount) * 1.5);
-  const score = Math.max(10, Math.min(100, Math.round(100 - Math.min(90, pagePenalty + sitePenalty + brokenLinkPenalty))));
+  const score = Math.max(0, Math.min(100, Math.round(100 - Math.min(100, pagePenalty + sitePenalty + brokenLinkPenalty))));
   return {
     score,
     scoreBreakdown: {
