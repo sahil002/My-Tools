@@ -106,6 +106,7 @@ export async function analyzeSitemap(
   ];
   const queue = candidates.map((url) => ({ url, depth: 0 }));
   let duplicateUrls = 0;
+  let validUrlEntries = 0;
   let invalidLocs = 0;
   let crossOriginUrls = 0;
   let invalidLastmod = 0;
@@ -178,6 +179,7 @@ export async function analyzeSitemap(
         const normalized = normalizeSitemapUrl(loc, sitemapUrl);
         if (!normalized) { invalidLocs++; continue; }
         if (new URL(normalized).origin !== origin) { crossOriginUrls++; continue; }
+        validUrlEntries++;
         if (seenUrls.has(normalized)) { duplicateUrls++; continue; }
         seenUrls.add(normalized);
         if (!validLastmod(lastmod)) invalidLastmod++;
@@ -202,7 +204,7 @@ export async function analyzeSitemap(
       try {
         let response = await safeFetch(entry.url, 0, { method: 'HEAD', discardBody: true, timeoutMs: 1800, maxRedirects: 5 });
         if (response.status === 405 || response.status === 501) response = await safeFetch(entry.url, 0, { method: 'GET', discardBody: true, timeoutMs: 1800, maxRedirects: 5 });
-        const category = statusCategory(response.status);
+        const category = response.redirectHops?.length ? 'redirect' : statusCategory(response.status);
         urlResults[index] = { ...entry, status: response.status, finalUrl: response.url || entry.url, statusCategory: category, redirectCount: response.redirectHops?.length || 0,
           error: response.redirectHops?.length ? response.redirectHops.map((hop) => 'HTTP ' + hop.status + ' ' + hop.from + ' → ' + hop.to).join(' | ') : undefined };
       } catch (error) {
@@ -220,7 +222,7 @@ export async function analyzeSitemap(
 
   return {
     summary: {
-      sitemapFiles: files.length, sitemapIndexCount, urlsetCount, totalUrls: entries.length, uniqueUrls: seenUrls.size,
+      sitemapFiles: files.length, sitemapIndexCount, urlsetCount, totalUrls: validUrlEntries, uniqueUrls: seenUrls.size,
       duplicateUrls, invalidLocs, crossOriginUrls, invalidLastmod, urlsChecked: urlResults.length,
       brokenUrls, redirectedUrls, unreachableUrls, totalBytes, truncated, declaredInRobots: declared.length > 0,
     },
