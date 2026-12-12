@@ -450,6 +450,10 @@ export async function runWebsiteSeoAudit(
       const response = await safeFetch(current);
       totalBytes += response.bytes;
       if (totalBytes > MAX_TOTAL_BYTES) throw new Error('The 50 MB total crawl limit was reached.');
+      if (response.status < 200 || response.status >= 300) {
+        if (current === normalizedStart) throw new Error(`The supplied URL returned HTTP ${response.status} — ${explainHttpStatus(response.status)}. Enter a public HTML page that responds successfully.`);
+        continue;
+      }
       const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
       const htmlResponse = contentType
         ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType)
@@ -515,7 +519,7 @@ export async function runWebsiteSeoAudit(
         }
         linkResults[index] = {
           url: linkUrl, finalUrl: response.url, status: response.status, statusCategory: classifyLinkStatus(response.status),
-          statusText: response.status >= 200 && response.status < 300 ? 'OK' : response.status >= 300 && response.status < 400 ? 'Redirect' : response.status >= 400 ? 'HTTP error' : 'Unknown',
+          statusText: response.status === 418 ? 'Informational test response' : response.status >= 200 && response.status < 300 ? 'OK' : response.status >= 300 && response.status < 400 ? 'Redirect' : response.status >= 400 ? 'HTTP error' : 'Unknown',
           statusExplanation: explainHttpStatus(response.status), type: meta.type, sourcePages: [...meta.sourcePages], redirectCount: response.redirectChain?.length || 0,
           redirectChain: response.redirectChain || [], responseTimeMs: Date.now() - started,
           error: response.status >= 300 && response.status < 400 && (response.redirectChain?.length || 0) >= 2
