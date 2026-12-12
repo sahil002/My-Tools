@@ -170,8 +170,8 @@ export function HomeView() {
   return (
     <div className="w-full">
       <SEOHelmet
-        title="Online Tools – Simple Tools for Everyday Tasks"
-        description="Use practical calculators, converters, text tools, and other online utilities to get everyday tasks done quickly."
+        title="Free Online Tools & Calculators"
+        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."
         canonicalPath="/"
         breadcrumbs={[{ label: 'Home', path: '/' }]}
         schema={homeSchemas}
