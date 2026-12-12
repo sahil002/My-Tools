@@ -2,7 +2,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
-import { analyzeSitemap } from './sitemapAnalysis';
+import { analyzeSitemap } from './sitemapAnalysis.js';
 
 export interface AuditProgress {
   stage: 'validating' | 'connecting' | 'crawling' | 'analyzing' | 'complete';
