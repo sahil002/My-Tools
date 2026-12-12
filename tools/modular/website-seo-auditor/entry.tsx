@@ -4,7 +4,7 @@ import { Activity, AlertCircle, AlertTriangle, ArrowUpRight, CheckCircle2, Clock
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 type AuditIssue = { code: string; severity: Severity; title: string; detail: string; recommendation: string; url?: string };
-type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
+type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditPage = {
   url: string; status: number; statusExplanation: string; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
@@ -14,7 +14,7 @@ type AuditPage = {
 type AuditResult = {
   success: boolean; auditedUrl: string; auditedAt: string; score: number; grade: string;
   scoreBreakdown?: { pagePenalty: number; sitePenalty: number; brokenLinkPenalty: number; note: string };
-  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
+  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
   issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[];
   pageSpeed: { available: boolean; statusCode?: number; retryable?: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
   disclaimer: string;
@@ -47,7 +47,7 @@ function createReportPdf(result: AuditResult): Blob {
     '',
     'SUMMARY',
     'Pages crawled: ' + result.summary.pagesCrawled,
-    'Links checked: ' + result.summary.linksChecked + ' | Broken: ' + result.summary.brokenLinks + ' | Redirected: ' + result.summary.redirectedLinks,
+    'Links checked: ' + result.summary.linksChecked + ' | Broken: ' + result.summary.brokenLinks + ' | Needs manual verification: ' + result.summary.verificationRequired + ' | Redirected: ' + result.summary.redirectedLinks,
     'Internal links: ' + result.summary.internalLinksChecked + ' | External links: ' + result.summary.externalLinksChecked,
     ...result.links.filter((link) => link.status === 0 || link.status >= 400).slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.redirectCount > 0).slice(0, 15).map((link) => 'REDIRECT ' + link.redirectCount + ' hop(s) | ' + link.url + ' | Final: ' + link.finalUrl),
@@ -252,7 +252,7 @@ export default function WebsiteSeoAuditorModule() {
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Links verified</p><div className="mt-2 text-3xl font-bold tabular-nums text-[#1E1035]">{result.summary.linksChecked}</div><p className="mt-1 text-xs text-[#6D6582]">Unique links · max {result.summary.linkCheckLimit}</p></article>
-          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Broken links</p><div className={`mt-2 text-3xl font-bold tabular-nums ${result.summary.brokenLinks ? 'text-red-600' : 'text-emerald-600'}`}>{result.summary.brokenLinks}</div><p className="mt-1 text-xs text-[#6D6582]">HTTP 4xx / 5xx or unreachable</p></article>
+          <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Broken links</p><div className={`mt-2 text-3xl font-bold tabular-nums ${result.summary.brokenLinks ? 'text-red-600' : 'text-emerald-600'}`}>{result.summary.brokenLinks}</div><p className="mt-1 text-xs text-[#6D6582]">Confirmed 4xx / 5xx or unreachable; restricted responses are separated</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Redirecting links</p><div className="mt-2 text-3xl font-bold tabular-nums text-amber-600">{result.summary.redirectedLinks}</div><p className="mt-1 text-xs text-[#6D6582]">Redirect hops detected</p></article>
           <article className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><p className="text-xs text-[#6D6582]">Link coverage</p><div className="mt-2 text-3xl font-bold tabular-nums text-[#1E1035]">{result.summary.internalLinksChecked}<span className="text-sm text-[#9D95B3]"> / {result.summary.externalLinksChecked}</span></div><p className="mt-1 text-xs text-[#6D6582]">Internal / external links</p></article>
         </section>
@@ -262,7 +262,7 @@ export default function WebsiteSeoAuditorModule() {
           <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs"><thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Destination</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Redirects</th><th className="px-3 py-3 font-semibold">Response</th><th className="px-3 py-3 font-semibold">Found on</th></tr></thead><tbody>{result.links.map((link) => <tr key={link.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[340px] px-3 py-3"><a href={link.url} target="_blank" rel="noreferrer" className="break-all font-medium text-[#7C3AED] hover:underline">{link.url}</a>{link.error && <p className="mt-1 break-words text-[10px] text-red-600">{link.error}</p>}<details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#6D6582]">View link details &amp; redirect chain</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.sourcePages.map((source) => <li key={source} className="break-all">Source: {source}</li>)}</ul><ol className="mt-1 list-decimal space-y-1 pl-4 text-[10px] text-[#6D6582]">{link.redirectChain.map((hop, i) => <li key={i} className="break-all">{hop}</li>)}<li className="break-all">Final: {link.finalUrl}</li></ol></details></td><td className="px-3 py-3 capitalize">{link.type}</td><td className="px-3 py-3"><span className={`rounded-full border px-2 py-1 font-bold ${link.status === 0 || link.status >= 400 ? 'border-red-200 bg-red-50 text-red-700' : link.redirectCount ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{link.status ? `HTTP ${link.status}` : '—'} {link.statusText}</span><p className="mt-2 max-w-[240px] leading-4 text-[10px] text-[#6D6582]">{link.statusExplanation}</p></td><td className="px-3 py-3 tabular-nums">{link.redirectCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(link.responseTimeMs)}</td><td className="px-3 py-3">{link.sourcePages.length} page(s)</td></tr>)}</tbody></table></div>
           {!result.links.length && <p className="mt-4 rounded-xl bg-[#FAF9FE] p-4 text-sm text-[#6D6582]">No eligible HTTP links were found in the audited pages.</p>}
           {result.links.length >= result.summary.linkCheckLimit && <p className="mt-3 text-[10px] text-[#9D95B3]">The free beta checked the first {result.summary.linkCheckLimit} unique links discovered. Additional links may remain unchecked.</p>}
-          <p className="mt-3 text-[10px] text-[#9D95B3]">Some websites block automated HEAD/GET requests. An unreachable result can reflect bot protection or rate limiting; verify manually before changing a link.</p>
+          <p className="mt-3 text-[10px] text-[#9D95B3]">HTTP 401 (login required), 403 (access forbidden) and 429 (rate limited) are marked for manual verification rather than counted as confirmed broken links. Bot protection can also affect automated checks.</p>
         </section>
 
         <section className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
