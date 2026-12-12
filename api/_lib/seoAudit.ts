@@ -226,6 +226,12 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
   };
 }
 
+export function classifyPageStatusSeverity(status: number): 'critical' | 'high' | 'medium' {
+  if (status >= 500) return 'critical';
+  if (status === 404 || status === 410) return 'high';
+  return 'medium';
+}
+
 function decodeEntities(value: string): string {
   return value.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
@@ -256,8 +262,7 @@ function analyzePage(url: string, response: SafeResponse): PageResult {
   const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   const isHtml = contentType ? /^(text\/html|application\/xhtml\+xml)$/.test(contentType) : /<html\\b|<!doctype\\s+html/i.test(html);
   if (response.status >= 400) {
-    const severity: AuditIssue['severity'] = response.status >= 500 ? 'critical'
-      : [404, 410].includes(response.status) ? 'high' : 'medium';
+    const severity = classifyPageStatusSeverity(response.status);
     addIssue(pageIssues, {
       code: 'http-status',
       severity,
