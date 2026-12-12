@@ -107,7 +107,7 @@ export function parseRobotsTxt(text: string) {
       issues.push({ code: 'robots-unknown-directive', severity: 'low', title: 'Unknown robots.txt directive', detail: 'Line ' + (index + 1) + ' uses the unrecognized directive ' + name + '.', recommendation: 'Remove unsupported directives or verify crawler-specific support.', line: index + 1 });
     }
   }
-  if (!groups.length) issues.push({ code: 'robots-no-user-agent', severity: 'high', title: 'No valid User-agent groups found', detail: 'No usable User-agent declaration was found.', recommendation: 'Add a User-agent: * group and place crawl rules beneath it.' });
+  if (!groups.length && text.trim()) issues.push({ code: 'robots-no-user-agent', severity: 'high', title: 'No valid User-agent groups found', detail: 'No usable User-agent declaration was found.', recommendation: 'Add a User-agent: * group and place crawl rules beneath it.' });
   if (duplicateRules) issues.push({ code: 'robots-duplicate-rules', severity: 'low', title: 'Duplicate crawl rules', detail: duplicateRules + ' identical Allow or Disallow rule(s) were repeated.', recommendation: 'Remove duplicate rules to keep robots.txt maintainable.' });
   if (truncated) issues.push({ code: 'robots-file-truncated', severity: 'high', title: 'robots.txt exceeds the 512 KB analysis limit', detail: 'Only the first 512 KB was parsed.', recommendation: 'Reduce the file size and keep active crawl rules near the beginning.' });
   return { groups, sitemapDirectives, issues, duplicateRules, invalidDirectives, crawlDelayDirectives, wildcardRules, truncated };
