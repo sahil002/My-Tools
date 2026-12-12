@@ -155,6 +155,25 @@ export default function WebsiteSeoAuditorModule() {
   const canAudit = featuresLoaded && enabled('seo-auditor.basic-audit');
   const canExport = enabled('seo-auditor.pdf-export');
   const issueCounts = result?.summary.severityCounts;
+  const issueGroups = useMemo(() => {
+    if (!result) return [];
+    const groups = new Map<string, { issue: AuditIssue; urls: string[]; count: number }>();
+    for (const issue of result.issues) {
+      const key = issue.code + '|' + issue.severity;
+      const current = groups.get(key);
+      if (current) {
+        current.count += 1;
+        if (issue.url && !current.urls.includes(issue.url)) current.urls.push(issue.url);
+      } else {
+        groups.set(key, { issue, urls: issue.url ? [issue.url] : [], count: 1 });
+      }
+    }
+    return Array.from(groups.values()).sort((a, b) => {
+      const order: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+      return order[a.issue.severity] - order[b.issue.severity] || a.issue.title.localeCompare(b.issue.title);
+    });
+  }, [result]);
+
   const visibleLinks = useMemo(() => {
     if (!result || linkFilter === 'all') return result?.links || [];
     if (linkFilter === 'redirect') return result.links.filter((link) => link.statusCategory === 'redirect' || link.redirectCount > 0);
@@ -334,20 +353,19 @@ export default function WebsiteSeoAuditorModule() {
         </section>
 
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h2 className="font-semibold">Prioritized recommendations</h2><p className="mt-1 text-xs text-[#6D6582]">{result.issues.length} issue(s) found · sorted by severity</p></div><button onClick={downloadPdf} disabled={!canExport} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-2.5 text-xs font-semibold text-[#6D28D9] disabled:opacity-40"><Download className="h-4 w-4"/> Download PDF report</button></div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h2 className="font-semibold">Prioritized recommendations</h2><p className="mt-1 text-xs text-[#6D6582]">{result.issues.length} findings across {result.pages.length} checked HTML page(s) · {issueGroups.length} grouped issue types · sorted by priority</p></div><button onClick={downloadPdf} disabled={!canExport} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-4 py-2.5 text-xs font-semibold text-[#6D28D9] disabled:opacity-40"><Download className="h-4 w-4"/> Download PDF report</button></div>
           {!canExport && <p className="mt-2 text-xs text-[#9D95B3]">PDF export is currently disabled by the administrator.</p>}
           <div className="mt-4 space-y-3">
-            {result.issues.map((issue, index) => <article key={issue.code + issue.url + index} className="rounded-xl border border-[#EDE9FE] p-4">
-              <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${severityStyles[issue.severity]}`}>{issue.severity}</span><h3 className="text-sm font-semibold">{issue.title}</h3></div>
+            {issueGroups.map(({ issue, urls, count }) => <article key={issue.code + issue.severity} className="rounded-xl border border-[#EDE9FE] p-4">
+              <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${severityStyles[issue.severity]}`}>{issue.severity}</span><h3 className="text-sm font-semibold">{issue.title}</h3><span className="ml-auto rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[10px] font-semibold text-[#6D28D9]">{count} occurrence(s) · {urls.length} page(s)</span></div>
               <div className="mt-2 flex flex-wrap items-center gap-2"><code className="rounded bg-[#F5F3FF] px-2 py-1 text-[10px] text-[#6D28D9]">{issue.code}</code></div><p className="mt-2 text-xs leading-5 text-[#6D6582]">{issue.detail}</p>
               <p className="mt-2 text-xs leading-5 text-[#1E1035]"><strong>Recommended fix:</strong> {issue.recommendation}</p>
-              {issue.url && <a href={issue.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 break-all text-[11px] text-[#7C3AED] hover:underline">{issue.url}<ExternalLink className="h-3 w-3 shrink-0"/></a>}
+              {urls.length > 0 && <details className="mt-3 rounded-lg bg-[#FAF9FE] p-3"><summary className="cursor-pointer text-[11px] font-semibold text-[#6D28D9]">View affected page(s) ({urls.length})</summary><ul className="mt-2 space-y-2">{urls.map((url) => <li key={url}><a href={url} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1 break-all text-[11px] text-[#7C3AED] hover:underline">{url}<ExternalLink className="mt-0.5 h-3 w-3 shrink-0"/></a></li>)}</ul></details>}
             </article>)}
             {!result.issues.length && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">No technical issues were detected in the checked pages.</p>}
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
           <h2 className="font-semibold">HTTP status code guide</h2>
           <p className="mt-1 text-xs leading-5 text-[#6D6582]">Each HTTP code is the response returned by the server for that exact page or link. It tells you what a visitor, browser or search crawler received.</p>
