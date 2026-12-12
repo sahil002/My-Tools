@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   attr,
+  buildCrawlFailureIssue,
   calculateHealthScore,
   classifyLinkStatus,
   classifyPageStatusSeverity,
@@ -43,6 +44,14 @@ assert.equal(classifyPageStatusSeverity(429), 'medium');
 assert.equal(classifyPageStatusSeverity(404), 'high');
 assert.equal(classifyPageStatusSeverity(410), 'high');
 assert.equal(classifyPageStatusSeverity(503), 'critical');
+
+const crossOriginCrawl = buildCrawlFailureIssue('Cross-origin redirects are not allowed.', 'https://example.com/out');
+assert.equal(crossOriginCrawl.severity, 'info', 'Cross-origin crawl redirects are informational, not high-severity SEO errors');
+assert.match(crossOriginCrawl.title, /redirects outside this website/);
+assert.match(crossOriginCrawl.recommendation, /No page-level SEO penalty/);
+const timedOutCrawl = buildCrawlFailureIssue('Request timed out.', 'https://example.com/slow');
+assert.equal(timedOutCrawl.severity, 'info', 'Crawl timeouts are unverified, not confirmed SEO errors');
+assert.match(timedOutCrawl.detail, /not a confirmed SEO error/);
 
 const repeatedPageIssues = Array.from({ length: 10 }, (_, index) => ({
   code: 'missing-description',
