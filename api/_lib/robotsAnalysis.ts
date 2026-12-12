@@ -135,7 +135,7 @@ export function analyzeRobotsTxt(origin: string, status: number, text: string, c
   if (status === 404 || status === 410) issues.push({ code: 'robots-file-not-found', severity: 'medium', title: 'robots.txt was not found', detail: 'The endpoint returned HTTP ' + status + '. A missing robots.txt file generally means no crawl restrictions are published.', recommendation: 'Publish robots.txt at the site root if you need explicit crawl guidance.' });
   else if (status === 401 || status === 403) issues.push({ code: 'robots-file-restricted', severity: 'high', title: 'robots.txt is not publicly accessible', detail: 'The endpoint returned HTTP ' + status + '.', recommendation: 'Allow public access to /robots.txt without authentication or bot challenges.' });
   else if (!available && status !== 0) issues.push({ code: 'robots-http-error', severity: 'high', title: 'robots.txt returned HTTP ' + status, detail: 'The robots.txt request did not return a successful response.', recommendation: 'Make /robots.txt publicly accessible and return HTTP 200.' });
-  if (parsed.groups.some((group) => group.agents.includes('*') && group.rules.some((rule) => rule.type === 'disallow' && rule.path === '/'))) {
+  if (parsed.groups.some((group) => group.agents.includes('*') && group.rules.some((rule) => rule.type === 'disallow' && (rule.path === '/' || rule.path === '/*')))) {
     issues.push({ code: 'robots-wildcard-block-all', severity: 'critical', title: 'Wildcard rule blocks the entire website', detail: 'User-agent: * contains Disallow: /. A more specific Allow rule can override a narrower path match.', recommendation: 'Remove Disallow: / or add carefully scoped Allow rules if the site should be crawlable.' });
   }
   if (own.some((item) => !item.allowed)) {
