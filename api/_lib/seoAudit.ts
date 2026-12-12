@@ -228,6 +228,22 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
   };
 }
 
+export function buildCrawlFailureIssue(message: string, url: string): AuditIssue {
+  const redirectBlocked = /cross-origin redirects are not allowed/i.test(message);
+  return {
+    code: 'crawl-unverified',
+    severity: 'info',
+    title: redirectBlocked ? 'Page skipped: redirects outside this website' : 'Page could not be fully checked',
+    detail: redirectBlocked
+      ? 'This URL redirects to a different website. The page crawler stays on the original website for page analysis; the destination is checked separately in link verification.'
+      : message + ' The auditor could not complete page analysis, so this is not treated as a confirmed SEO error.',
+    recommendation: redirectBlocked
+      ? 'Review the redirect destination in the link verification section. No page-level SEO penalty is applied for this crawl restriction.'
+      : 'Retry the audit or open this URL in a normal browser. Fix the page only if you confirm that visitors also cannot reach it.',
+    url,
+  };
+}
+
 export function classifyPageStatusSeverity(status: number): 'critical' | 'high' | 'medium' | 'info' {
   if (status === 418) return 'info';
   if (status >= 500) return 'critical';
@@ -489,11 +505,10 @@ export async function runWebsiteSeoAudit(
         }
       }
     } catch (error) {
-      issues.push({
-        code: 'crawl-failed', severity: 'high', title: 'Page could not be crawled',
-        detail: error instanceof Error ? error.message : 'The page request failed.',
-        recommendation: 'Check that the URL is public, responds quickly and does not block the auditor.', url: current,
-      });
+      issues.push(buildCrawlFailureIssue(
+        error instanceof Error ? error.message : 'The page request failed.',
+        current,
+      ));
     }
   }
 
