@@ -149,7 +149,7 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { al
       redirectChain.push(`${url.toString()} [${response.status}] → ${nextUrl.toString()}`);
       redirectHops.push({ from: url.toString(), to: nextUrl.toString(), status: response.status, type: hopType, responseTimeMs: response.responseTimeMs || 0 });
       if (visitedUrls.has(nextUrl.toString())) return { ...response, url: nextUrl.toString(), redirectChain, redirectHops, redirectLoop: true };
-      if (redirect === redirectLimit) return { ...response, redirectChain, redirectHops, redirectLimitReached: true };
+      if (redirect === redirectLimit) return { ...response, url: nextUrl.toString(), redirectChain, redirectHops, redirectLimitReached: true };
       visitedUrls.add(nextUrl.toString());
       url = nextUrl;
       continue;
@@ -158,6 +158,14 @@ async function safeFetch(input: string, maxBytes = MAX_PAGE_BYTES, options: { al
     return { ...response, redirectChain, redirectHops };
   }
   throw new Error('Unable to safely retrieve the requested page.');
+}
+
+export function classifyRedirectType(status: number): 'permanent' | 'temporary' | 'see-other' | 'other' | 'none' {
+  if (status === 301 || status === 308) return 'permanent';
+  if (status === 302 || status === 307) return 'temporary';
+  if (status === 303) return 'see-other';
+  if (status >= 300 && status < 400) return 'other';
+  return 'none';
 }
 
 export function classifyLinkStatus(status: number): 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info' {
@@ -542,11 +550,7 @@ export async function runWebsiteSeoAudit(
         if (response.status === 405 || response.status === 501) {
           response = await safeFetch(linkUrl, 0, { allowCrossOriginRedirect: true, method: 'GET', discardBody: true, timeoutMs: 1800, maxRedirects: 5 });
         }
-        const firstRedirectStatus = response.redirectHops?.[0]?.status || 0;
-        const redirectType = firstRedirectStatus === 301 || firstRedirectStatus === 308 ? 'permanent'
-          : firstRedirectStatus === 302 || firstRedirectStatus === 307 ? 'temporary'
-          : firstRedirectStatus === 303 ? 'see-other'
-          : firstRedirectStatus ? 'other' : 'none';
+        const redirectType = classifyRedirectType(response.redirectHops?.[0]?.status || 0);
         linkResults[index] = {
           url: linkUrl, finalUrl: response.url, status: response.status, statusCategory: classifyLinkStatus(response.status),
           statusText: response.status === 418 ? 'Informational test response' : response.status >= 200 && response.status < 300 ? 'OK' : response.status >= 300 && response.status < 400 ? 'Redirect' : response.status >= 400 ? 'HTTP error' : 'Unknown',
