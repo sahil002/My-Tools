@@ -56,7 +56,7 @@ function tagValue(xml: string, name: string): string {
 function isValidXmlDocument(xml: string, root: 'urlset' | 'sitemapindex'): boolean {
   const opening = new RegExp('<(?:[\w.-]+:)?' + root + '\b', 'i');
   const closing = new RegExp('<\/(?:[\w.-]+:)?' + root + '\s*>', 'i');
-  return opening.test(xml) && closing.test(xml) && !/<(?:url|sitemap)\\b[^>]*>[^<]*(?:<loc\\b[^>]*>[^<]*$)/i.test(xml);
+  return opening.test(xml) && closing.test(xml) && !/<(?:url|sitemap)\b[^>]*>[^<]*(?:<loc\b[^>]*>[^<]*$)/i.test(xml);
 }
 
 function normalizeSitemapUrl(raw: string, base: string): string | null {
@@ -69,7 +69,7 @@ function normalizeSitemapUrl(raw: string, base: string): string | null {
 
 function validLastmod(value: string): boolean {
   if (!value) return true;
-  if (!/^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) return false;
   return Number.isFinite(Date.parse(value));
 }
 
@@ -91,7 +91,7 @@ export async function analyzeSitemap(
   const entries: Array<{ url: string; sitemapUrl: string; lastmod: string }> = [];
   const seenFiles = new Set<string>();
   const seenUrls = new Set<string>();
-  const declared = [...robotsText.matchAll(/^\\s*Sitemap:\\s*(https?:\\/\\/\\S+)/gim)].map((match) => match[1].trim());
+  const declared = [...robotsText.matchAll(/^\s*Sitemap:\s*(https?:\/\/\S+)/gim)].map((match) => match[1].trim());
   const candidates = declared.length ? declared : [
     new URL('/sitemap.xml', origin).toString(),
     new URL('/sitemap_index.xml', origin).toString(),
@@ -128,8 +128,8 @@ export async function analyzeSitemap(
     totalBytes += response.bytes || 0;
     const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     const xml = response.body || '';
-    const isIndex = /<(?:[\\w.-]+:)?sitemapindex\\b/i.test(xml);
-    const isUrlset = /<(?:[\\w.-]+:)?urlset\\b/i.test(xml);
+    const isIndex = /<(?:[\w.-]+:)?sitemapindex\b/i.test(xml);
+    const isUrlset = /<(?:[\w.-]+:)?urlset\b/i.test(xml);
     const kind: SitemapFileResult['kind'] = isIndex ? 'sitemapindex' : isUrlset ? 'urlset' : 'unknown';
     const file: SitemapFileResult = { url: sitemapUrl, finalUrl: response.url || sitemapUrl, status: response.status, kind, urlCount: 0, bytes: response.bytes || 0, contentType };
     files.push(file);
@@ -150,7 +150,7 @@ export async function analyzeSitemap(
     }
     if (kind === 'sitemapindex') {
       sitemapIndexCount++;
-      const blocks = [...xml.matchAll(/<(?:[\\w.-]+:)?sitemap\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?sitemap\\s*>/gi)];
+      const blocks = [...xml.matchAll(/<(?:[\w.-]+:)?sitemap\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?sitemap\s*>/gi)];
       for (const block of blocks) {
         const loc = tagValue(block[1], 'loc');
         if (!loc) { invalidLocs++; continue; }
@@ -162,7 +162,7 @@ export async function analyzeSitemap(
       file.urlCount = blocks.length;
     } else {
       urlsetCount++;
-      const blocks = [...xml.matchAll(/<(?:[\\w.-]+:)?url\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?url\\s*>/gi)];
+      const blocks = [...xml.matchAll(/<(?:[\w.-]+:)?url\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?url\s*>/gi)];
       file.urlCount = blocks.length;
       for (const block of blocks) {
         if (entries.length >= MAX_SITEMAP_URLS) { truncated = true; break; }
