@@ -150,6 +150,9 @@ export async function analyzeSitemap(
       issues.push({ code: 'sitemap-invalid-xml-root', severity: 'high', title: 'Sitemap XML structure is invalid', detail: 'The response is not a recognizable sitemap urlset or sitemapindex. Content-Type: ' + (contentType || 'not supplied') + '.', recommendation: 'Return a standards-compliant XML sitemap with a urlset or sitemapindex root element.', url: sitemapUrl });
       continue;
     }
+    if (!/(application\\/(?:xml|xhtml\\+xml)|text\\/xml)/i.test(contentType) && !/\\.xml(?:\\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
+      issues.push({ code: 'sitemap-content-type', severity: 'low', title: 'Unexpected sitemap content type', detail: 'The sitemap response uses ' + (contentType || 'no Content-Type header') + ' instead of an XML content type.', recommendation: 'Serve sitemap files with application/xml or text/xml.' , url: sitemapUrl });
+    }
     if (!isValidXmlDocument(xml, kind)) {
       file.error = 'The XML document appears incomplete or malformed.';
       issues.push({ code: 'sitemap-malformed-xml', severity: 'high', title: 'Sitemap XML appears malformed', detail: 'The ' + kind + ' root element is not properly closed or the XML structure appears incomplete.', recommendation: 'Validate the XML syntax, close all elements and escape reserved XML characters such as ampersands.', url: sitemapUrl });
@@ -216,6 +219,7 @@ export async function analyzeSitemap(
   const brokenUrls = urlResults.filter((entry) => entry.statusCategory === 'broken').length;
   const redirectedUrls = urlResults.filter((entry) => entry.statusCategory === 'redirect').length;
   const unreachableUrls = urlResults.filter((entry) => entry.statusCategory === 'unreachable').length;
+  const verifyUrls = urlResults.filter((entry) => entry.statusCategory === 'verify').length;
   if (brokenUrls) issues.push({ code: 'sitemap-broken-urls', severity: 'high', title: 'Sitemap contains URLs that return HTTP errors', detail: brokenUrls + ' of ' + urlResults.length + ' checked sitemap URLs returned 4xx/5xx responses.', recommendation: 'Remove deleted URLs or restore the pages. Sitemap entries should resolve successfully, preferably directly to their canonical URL.' });
   if (redirectedUrls) issues.push({ code: 'sitemap-redirected-urls', severity: 'medium', title: 'Sitemap contains redirected URLs', detail: redirectedUrls + ' checked URL(s) redirect instead of resolving directly.', recommendation: 'Replace redirected sitemap entries with their final canonical destinations.' });
   if (unreachableUrls) issues.push({ code: 'sitemap-unverified-urls', severity: 'info', title: 'Some sitemap URLs could not be verified', detail: unreachableUrls + ' checked URL(s) returned no HTTP response. These are unverified, not confirmed broken.', recommendation: 'Retry these URLs from a normal browser or another network before changing the sitemap.' });
@@ -224,7 +228,7 @@ export async function analyzeSitemap(
     summary: {
       sitemapFiles: files.length, sitemapIndexCount, urlsetCount, totalUrls: validUrlEntries, uniqueUrls: seenUrls.size,
       duplicateUrls, invalidLocs, crossOriginUrls, invalidLastmod, urlsChecked: urlResults.length,
-      brokenUrls, redirectedUrls, unreachableUrls, totalBytes, truncated, declaredInRobots: declared.length > 0,
+      brokenUrls, redirectedUrls, unreachableUrls, verifyUrls, totalBytes, truncated, declaredInRobots: declared.length > 0,
     },
     files, urls: urlResults, issues,
   };
