@@ -48,8 +48,8 @@ function decodeXml(value: string): string {
 }
 
 function tagValue(xml: string, name: string): string {
-  const escaped = name.replace(/[.*+?^${}()|[\]\]/g, '\$&');
-  const match = xml.match(new RegExp('<(?:[\w.-]+:)?' + escaped + '(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?' + escaped + '\s*>', 'i'));
+  // Tag names are internal constants, so no dynamic regex escaping is needed.
+  const match = xml.match(new RegExp('<(?:[\\w.-]+:)?' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?' + name + '\\s*>', 'i'));
   return match ? decodeXml(match[1].replace(/<[^>]+>/g, '').trim()) : '';
 }
 
