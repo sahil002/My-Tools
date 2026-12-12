@@ -48,14 +48,14 @@ function decodeXml(value: string): string {
 }
 
 function tagValue(xml: string, name: string): string {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = xml.match(new RegExp('<(?:[\\w.-]+:)?' + escaped + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?' + escaped + '\\s*>', 'i'));
+  const escaped = name.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+  const match = xml.match(new RegExp('<(?:[\w.-]+:)?' + escaped + '(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?' + escaped + '\s*>', 'i'));
   return match ? decodeXml(match[1].replace(/<[^>]+>/g, '').trim()) : '';
 }
 
 function isValidXmlDocument(xml: string, root: 'urlset' | 'sitemapindex'): boolean {
-  const opening = new RegExp('<(?:[\\w.-]+:)?' + root + '\\b', 'i');
-  const closing = new RegExp('<\\/(?:[\\w.-]+:)?' + root + '\\s*>', 'i');
+  const opening = new RegExp('<(?:[\w.-]+:)?' + root + '\b', 'i');
+  const closing = new RegExp('<\/(?:[\w.-]+:)?' + root + '\s*>', 'i');
   return opening.test(xml) && closing.test(xml) && !/<(?:url|sitemap)\\b[^>]*>[^<]*(?:<loc\\b[^>]*>[^<]*$)/i.test(xml);
 }
 
