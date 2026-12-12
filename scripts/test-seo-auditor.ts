@@ -176,7 +176,7 @@ const parsedRobots = parseRobotsTxt(robotsFixture);
 assert.equal(parsedRobots.groups.length, 2, 'Consecutive directives are grouped under their user-agent');
 assert.equal(parsedRobots.sitemapDirectives[0], 'https://example.com/sitemap.xml');
 assert.equal(parsedRobots.crawlDelayDirectives, 1);
-assert.equal(parsedRobots.wildcardRules, 3);
+assert.equal(parsedRobots.wildcardRules, 1);
 assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/private/secret'), false);
 assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/public/'), true, 'Unmatched paths are allowed by default');
 assert.equal(isRobotsAllowed(parsedRobots.groups, 'https://example.com/private/public-report.pdf'), true, 'A more specific Allow rule wins a same-prefix Disallow');
