@@ -4,7 +4,8 @@ import { Activity, AlertCircle, AlertTriangle, ArrowUpRight, CheckCircle2, Clock
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 type AuditIssue = { code: string; severity: Severity; title: string; detail: string; recommendation: string; url?: string };
-type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
+type RedirectHop = { from: string; to: string; status: number; type: 'permanent' | 'temporary' | 'see-other' | 'other'; responseTimeMs: number };
+type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify' | 'info'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectType: 'permanent' | 'temporary' | 'see-other' | 'other' | 'none'; redirectChain: string[]; redirectHops: RedirectHop[]; redirectLoop: boolean; redirectLimitReached: boolean; responseTimeMs: number; error?: string };
 type AuditPage = {
   url: string; status: number; statusExplanation: string; contentType: string; isHtml: boolean; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
@@ -14,7 +15,7 @@ type AuditPage = {
 type AuditResult = {
   success: boolean; auditedUrl: string; auditedAt: string; score: number; grade: string;
   scoreBreakdown?: { pagePenalty: number; sitePenalty: number; brokenLinkPenalty: number; note: string };
-  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; unreachableLinks: number; redirectedLinks: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
+  summary: { pagesCrawled: number; totalBytes: number; robotsPresent: boolean; sitemapPresent: boolean; robotsStatus: number; sitemapStatus: number; sitemapUrl?: string; severityCounts: Record<string, number>; linksChecked: number; brokenLinks: number; verificationRequired: number; unreachableLinks: number; redirectedLinks: number; redirectChains: number; redirectLoops: number; permanentRedirects: number; temporaryRedirects: number; internalLinksChecked: number; externalLinksChecked: number; linkCheckLimit: number };
   issues: AuditIssue[]; pages: AuditPage[]; links: AuditLink[];
   pageSpeed: { available: boolean; statusCode?: number; retryable?: boolean; performanceScore?: number | null; metrics?: { lcpMs: number | null; cls: number | null; inpMs: number | null; fcpMs: number | null; tbtMs: number | null }; source?: string; error?: string };
   disclaimer: string;
@@ -54,7 +55,16 @@ function createReportPdf(result: AuditResult): Blob {
     ...result.links.filter((link) => link.statusCategory === 'verify').slice(0, 20).flatMap((link) => ['MANUAL VERIFICATION HTTP ' + link.status, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.statusCategory === 'unreachable').slice(0, 20).flatMap((link) => ['UNVERIFIED — NO HTTP RESPONSE', '   Detail: ' + (link.error || link.statusExplanation), '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.statusCategory === 'info').slice(0, 20).flatMap((link) => ['INFORMATIONAL HTTP ' + link.status, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
-    ...result.links.filter((link) => link.redirectCount > 0).slice(0, 15).map((link) => 'REDIRECT ' + link.redirectCount + ' hop(s) | ' + link.url + ' | Final: ' + link.finalUrl),
+    'REDIRECT ANALYSIS',
+    'Redirected URLs: ' + result.summary.redirectedLinks + ' | Chains (2+ hops): ' + result.summary.redirectChains + ' | Loops: ' + result.summary.redirectLoops,
+    'Permanent first hops: ' + result.summary.permanentRedirects + ' | Temporary first hops: ' + result.summary.temporaryRedirects,
+    ...result.links.filter((link) => link.redirectCount > 0 || link.redirectLoop || link.redirectLimitReached).slice(0, 35).flatMap((link) => [
+      'REDIRECT ' + link.redirectType.toUpperCase() + ' | ' + link.redirectCount + ' hop(s) | ' + link.url,
+      ...link.redirectHops.map((hop, index) => '   ' + (index + 1) + '. HTTP ' + hop.status + ' (' + hop.type + ') ' + hop.from + ' -> ' + hop.to + ' | ' + hop.responseTimeMs + ' ms'),
+      '   Final destination: ' + link.finalUrl + ' | HTTP ' + link.status,
+      '   ' + (link.redirectLoop ? 'REDIRECT LOOP' : link.redirectLimitReached ? 'REDIRECT LIMIT REACHED — final destination unverified' : 'Final destination status: ' + link.statusText),
+      '   Source page: ' + link.sourcePages[0],
+    ]),
     'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.robotsStatus || 'N/A'),
     'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.sitemapStatus || 'N/A'),
     'Critical: ' + result.summary.severityCounts.critical + ' | High: ' + result.summary.severityCounts.high +
@@ -388,6 +398,32 @@ export default function WebsiteSeoAuditorModule() {
             <div className="rounded-xl bg-red-50 p-3"><p className="text-xs font-bold text-red-800">Confirmed broken</p><p className="mt-1 text-[11px] leading-4 text-red-900">The server returned a confirmed 4xx/5xx error. Review the URL and repair or remove it.</p></div>
             <div className="rounded-xl bg-amber-50 p-3"><p className="text-xs font-bold text-amber-800">Manual / unverified</p><p className="mt-1 text-[11px] leading-4 text-amber-900">Access restrictions, timeouts or network blocks mean the auditor cannot confirm the destination. Check it in a browser.</p></div>
             <div className="rounded-xl bg-[#F5F3FF] p-3"><p className="text-xs font-bold text-[#6D28D9]">Redirect / information</p><p className="mt-1 text-[11px] leading-4 text-[#51406F]">The URL points elsewhere or returned an informational response. Review the final destination; it is not automatically broken.</p></div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="font-semibold">Redirect analysis</h2><p className="mt-1 text-xs text-[#6D6582]">Inspect every redirect hop, response type and the final destination.</p></div>
+            <span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[10px] font-semibold text-[#6D28D9]">{redirectCount} redirected URL(s)</span>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[11px] text-[#6D6582]">Permanent</p><p className="mt-1 text-2xl font-bold tabular-nums text-[#1E1035]">{result.summary.permanentRedirects}</p><p className="text-[10px] text-[#9D95B3]">301 / 308</p></div>
+            <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[11px] text-[#6D6582]">Temporary</p><p className="mt-1 text-2xl font-bold tabular-nums text-[#1E1035]">{result.summary.temporaryRedirects}</p><p className="text-[10px] text-[#9D95B3]">302 / 303 / 307</p></div>
+            <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[11px] text-[#6D6582]">Multi-hop chains</p><p className="mt-1 text-2xl font-bold tabular-nums text-amber-600">{result.summary.redirectChains}</p><p className="text-[10px] text-[#9D95B3]">2 or more hops</p></div>
+            <div className="rounded-xl bg-[#FAF9FE] p-3"><p className="text-[11px] text-[#6D6582]">Redirect loops</p><p className="mt-1 text-2xl font-bold tabular-nums text-red-600">{result.summary.redirectLoops}</p><p className="text-[10px] text-[#9D95B3]">Repeated destinations</p></div>
+          </div>
+          <div className="mt-4 space-y-3">
+            {result.links.filter((link) => link.redirectCount > 0 || link.redirectLoop || link.redirectLimitReached).map((link) => <article key={link.url} className="rounded-xl border border-[#EDE9FE] p-4">
+              <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-[#F5F3FF] px-2 py-1 text-[10px] font-bold uppercase text-[#6D28D9]">{link.redirectType === 'none' ? 'Redirect' : link.redirectType}</span><span className="text-[10px] text-[#6D6582]">{link.redirectCount} hop(s) · {link.type} link</span>{link.redirectLoop && <span className="rounded-md bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700">Loop detected</span>}{link.redirectLimitReached && <span className="rounded-md bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">Limit reached</span>}</div>
+              <p className="mt-2 break-all text-xs font-semibold text-[#1E1035]">{link.url}</p>
+              <ol className="mt-3 space-y-2 border-l-2 border-[#DDD6FE] pl-4">
+                {link.redirectHops.map((hop, index) => <li key={index} className="relative text-[11px] leading-5 text-[#6D6582]"><span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-[#7C3AED]"></span><span className="font-bold text-[#1E1035]">Hop {index + 1} · HTTP {hop.status}</span><span className="ml-2 rounded bg-[#F5F3FF] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#6D28D9]">{hop.type}</span><p className="mt-1 break-all">{hop.from}</p><p className="break-all text-[#7C3AED]">↓ {hop.to}</p><p className="text-[10px] text-[#9D95B3]">{hop.responseTimeMs} ms</p></li>)}
+                <li className="relative text-[11px] leading-5"><span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-emerald-500"></span><span className="font-bold text-[#1E1035]">Final destination · HTTP {link.status || 'N/A'}</span><p className="mt-1 break-all text-[#7C3AED]">{link.finalUrl}</p><p className="text-[10px] text-[#6D6582]">{link.statusExplanation}</p></li>
+              </ol>
+              {link.error && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[10px] leading-4 text-amber-800">{link.error}</p>}
+              <p className="mt-2 text-[10px] text-[#9D95B3]">Found on {link.sourcePages.length} page(s) · Total check time {formatMs(link.responseTimeMs)}</p>
+            </article>)}
+            {!result.summary.redirectedLinks && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">No redirects were found in the checked links.</p>}
           </div>
         </section>
 
