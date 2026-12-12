@@ -1,4 +1,4 @@
-import { PLATFORM_FEATURES, createDefaultPlatformFeatureSettings } from './featureCatalog';
+import { PLATFORM_FEATURES, createDefaultPlatformFeatureSettings } from './featureCatalog.js';
 
 export type FeatureOverride = 'allow' | 'deny';
 
