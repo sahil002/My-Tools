@@ -160,10 +160,8 @@ assert.ok(malformedSitemap.issues.some((issue) => issue.code === 'sitemap-invali
 const robotsFixture = [
   'User-agent: *',
   'Disallow: /private/',
-  'Disallow: /*.pdf
-,
-  'Allow: /private/public-report.pdf
-,
+  'Disallow: /*.pdf$',
+  'Allow: /private/public-report.pdf$',
   'Crawl-delay: 3',
   'Sitemap: https://example.com/sitemap.xml',
   '',
@@ -171,7 +169,7 @@ const robotsFixture = [
   'Disallow: /google-only/',
   'Allow: /google-only/public/',
   '',
-].join('\\n');
+].join('\n');
 const parsedRobots = parseRobotsTxt(robotsFixture);
 assert.equal(parsedRobots.groups.length, 2, 'Consecutive directives are grouped under their user-agent');
 assert.equal(parsedRobots.sitemapDirectives[0], 'https://example.com/sitemap.xml');
