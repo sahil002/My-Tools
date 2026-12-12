@@ -151,7 +151,8 @@ export async function analyzeSitemap(
       continue;
     }
     if (!/(application\/(?:xml|xhtml\+xml)|text\/xml)/i.test(contentType) && !/\.xml(?:\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
-    if (!/(application\/(?:xml|xhtml\+xml)|text\/xml)/i.test(contentType) && !/\.xml(?:\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
+      issues.push({ code: 'sitemap-content-type', severity: 'low', title: 'Unexpected sitemap content type', detail: 'The sitemap response uses ' + (contentType || 'no Content-Type header') + ' instead of an XML content type.', recommendation: 'Serve sitemap files with application/xml or text/xml.', url: sitemapUrl });
+    }
     }
     if (!isValidXmlDocument(xml, kind)) {
       file.error = 'The XML document appears incomplete or malformed.';
