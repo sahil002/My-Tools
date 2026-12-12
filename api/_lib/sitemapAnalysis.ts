@@ -150,8 +150,8 @@ export async function analyzeSitemap(
       issues.push({ code: 'sitemap-invalid-xml-root', severity: 'high', title: 'Sitemap XML structure is invalid', detail: 'The response is not a recognizable sitemap urlset or sitemapindex. Content-Type: ' + (contentType || 'not supplied') + '.', recommendation: 'Return a standards-compliant XML sitemap with a urlset or sitemapindex root element.', url: sitemapUrl });
       continue;
     }
-    if (!/(application\\/(?:xml|xhtml\\+xml)|text\\/xml)/i.test(contentType) && !/\\.xml(?:\\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
-      issues.push({ code: 'sitemap-content-type', severity: 'low', title: 'Unexpected sitemap content type', detail: 'The sitemap response uses ' + (contentType || 'no Content-Type header') + ' instead of an XML content type.', recommendation: 'Serve sitemap files with application/xml or text/xml.' , url: sitemapUrl });
+    if (!/(application\/(?:xml|xhtml\+xml)|text\/xml)/i.test(contentType) && !/\.xml(?:\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
+    if (!/(application\/(?:xml|xhtml\+xml)|text\/xml)/i.test(contentType) && !/\.xml(?:\.gz)?(?:[?#]|$)/i.test(sitemapUrl)) {
     }
     if (!isValidXmlDocument(xml, kind)) {
       file.error = 'The XML document appears incomplete or malformed.';
