@@ -45,13 +45,13 @@ function createReportPdf(result: AuditResult): Blob {
     'Audited: ' + new Date(result.auditedAt).toLocaleString(),
     'SEO Health Score: ' + result.score + '/100 (' + result.grade + ')',
     ...(result.scoreBreakdown ? ['Score deductions — page findings: ' + result.scoreBreakdown.pagePenalty + ' | site-wide: ' + result.scoreBreakdown.sitePenalty + ' | broken links: ' + result.scoreBreakdown.brokenLinkPenalty, 'Scoring: ' + result.scoreBreakdown.note] : []),
-    ...(result.scoreBreakdown ? ['Score deductions — page findings: ' + result.scoreBreakdown.pagePenalty + ' | site-wide: ' + result.scoreBreakdown.sitePenalty + ' | broken links: ' + result.scoreBreakdown.brokenLinkPenalty, 'Scoring: ' + result.scoreBreakdown.note] : []),
     '',
     'SUMMARY',
     'Pages crawled: ' + result.summary.pagesCrawled,
     'Links checked: ' + result.summary.linksChecked + ' | Broken: ' + result.summary.brokenLinks + ' | Needs manual verification: ' + result.summary.verificationRequired + ' | Redirected: ' + result.summary.redirectedLinks,
     'Internal links: ' + result.summary.internalLinksChecked + ' | External links: ' + result.summary.externalLinksChecked,
-    ...result.links.filter((link) => link.status === 0 || link.status >= 400).slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
+    ...result.links.filter((link) => link.statusCategory === 'broken' || link.statusCategory === 'unreachable').slice(0, 35).flatMap((link) => ['BROKEN HTTP ' + (link.status || 'N/A') + ' | ' + link.statusText, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
+    ...result.links.filter((link) => link.statusCategory === 'verify').slice(0, 20).flatMap((link) => ['MANUAL VERIFICATION HTTP ' + link.status, '   Meaning: ' + link.statusExplanation, '   URL: ' + link.url, '   Source: ' + link.sourcePages[0]]),
     ...result.links.filter((link) => link.redirectCount > 0).slice(0, 15).map((link) => 'REDIRECT ' + link.redirectCount + ' hop(s) | ' + link.url + ' | Final: ' + link.finalUrl),
     'Robots.txt: ' + (result.summary.robotsPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.robotsStatus || 'N/A'),
     'XML sitemap: ' + (result.summary.sitemapPresent ? 'Found' : 'Missing') + ' | HTTP ' + (result.summary.sitemapStatus || 'N/A'),
@@ -62,7 +62,6 @@ function createReportPdf(result: AuditResult): Blob {
     result.pageSpeed.available
       ? 'PageSpeed score: ' + (result.pageSpeed.performanceScore ?? 'N/A') + '/100'
       : (result.pageSpeed.error || 'PageSpeed metrics unavailable'),
-    'PageSpeed API status: ' + (result.pageSpeed.statusCode ? 'HTTP ' + result.pageSpeed.statusCode : 'No HTTP status received'),
     'PageSpeed API status: ' + (result.pageSpeed.statusCode ? 'HTTP ' + result.pageSpeed.statusCode : 'No HTTP status received'),
     'LCP: ' + (result.pageSpeed.metrics?.lcpMs == null ? 'N/A' : Math.round(result.pageSpeed.metrics.lcpMs) + ' ms'),
     'CLS: ' + (result.pageSpeed.metrics?.cls == null ? 'N/A' : result.pageSpeed.metrics.cls.toFixed(3)),
