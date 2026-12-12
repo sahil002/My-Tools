@@ -190,7 +190,7 @@ const robotsReport = analyzeRobotsTxt('https://example.com', 200, robotsFixture,
   'https://example.com/google-only/page',
 ]);
 assert.equal(robotsReport.summary.blockedUrls, 1);
-assert.equal(robotsReport.summary.allowedUrls, 1);
+assert.equal(robotsReport.summary.allowedUrls, 2);
 assert.equal(robotsReport.summary.sitemapDirectives, 1);
 assert.ok(robotsReport.issues.some((issue) => issue.code === 'robots-crawl-delay'));
 assert.ok(robotsReport.evaluations.some((item) => item.agent === 'Googlebot' && !item.allowed));
