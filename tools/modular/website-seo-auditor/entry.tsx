@@ -222,10 +222,9 @@ export default function WebsiteSeoAuditorModule() {
           if (eventData.type === 'progress') setProgress(eventData);
           if (eventData.type === 'result') {
             receivedResult = eventData.result as AuditResult;
-            setResult(receivedResult);
             setProgress({
               stage: 'complete',
-              message: 'Audit complete.',
+              message: 'Scan complete. Preparing your SEO intelligence report…',
               completedPages: receivedResult.summary.pagesCrawled,
               totalPages: receivedResult.summary.pagesCrawled,
             });
@@ -236,6 +235,8 @@ export default function WebsiteSeoAuditorModule() {
       if (!receivedResult) {
         throw new Error('The audit connection ended before a report was returned. Please try again.');
       }
+      await new Promise((resolve) => window.setTimeout(resolve, 1250));
+      setResult(receivedResult);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Audit failed. Please try again.');
     } finally {
@@ -259,6 +260,28 @@ export default function WebsiteSeoAuditorModule() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <SEOHelmet title="Website SEO & Health Auditor | PRBSolver" description="Audit technical SEO, page health, sitemap, robots.txt and mobile performance." canonicalPath="/apps/website-seo-auditor" noindex />
+      <style>{`
+        @keyframes audit-orbit { to { transform: rotate(360deg); } }
+        @keyframes audit-orbit-reverse { to { transform: rotate(-360deg); } }
+        @keyframes audit-scan { 0% { transform: rotate(0deg); opacity:.25 } 50% { opacity:.85 } 100% { transform: rotate(360deg); opacity:.25 } }
+        @keyframes audit-pulse { 0%,100% { transform:scale(.88); opacity:.55 } 50% { transform:scale(1.16); opacity:1 } }
+        @keyframes audit-enter { from { opacity:0; transform:translateY(18px) scale(.985) } to { opacity:1; transform:translateY(0) scale(1) } }
+        @keyframes audit-progress-glow { 0% { filter:brightness(.9) } 50% { filter:brightness(1.35) } 100% { filter:brightness(.9) } }
+        .audit-grid { background-image:linear-gradient(rgba(196,181,253,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(196,181,253,.08) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at center,#000 10%,transparent 75%) }
+        .audit-orb-one { animation:audit-pulse 7s ease-in-out infinite }
+        .audit-orb-two { animation:audit-pulse 9s ease-in-out infinite reverse }
+        .audit-orbit-a { animation:audit-orbit 18s linear infinite }
+        .audit-orbit-b { animation:audit-orbit-reverse 24s linear infinite }
+        .audit-orbit-c { animation:audit-orbit 12s linear infinite }
+        .audit-scan-beam { background:conic-gradient(from 0deg,transparent 0deg,rgba(196,181,253,.02) 250deg,rgba(196,181,253,.28) 330deg,transparent 360deg);animation:audit-scan 4s linear infinite }
+        .audit-node { animation:audit-pulse 2.4s ease-in-out infinite }
+        .audit-node-delay { animation-delay:.7s }
+        .audit-node-delay-two { animation-delay:1.3s }
+        .audit-progress-fill { animation:audit-progress-glow 2s ease-in-out infinite }
+        .audit-result-enter { animation:audit-enter .65s cubic-bezier(.2,.8,.2,1) both }
+        .audit-score-ring { transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1);animation:audit-enter .8s ease-out both }
+        @media(prefers-reduced-motion:reduce){.audit-orb-one,.audit-orb-two,.audit-orbit-a,.audit-orbit-b,.audit-orbit-c,.audit-scan-beam,.audit-node,.audit-progress-fill,.audit-result-enter,.audit-score-ring{animation:none!important;transition:none!important}}
+      `}</style>
       <header className="rounded-2xl border border-[#EDE9FE] bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#7C3AED]"><span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4"/> PRBSolver Website Auditor</span><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] text-emerald-700">Free beta</span></div>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#1E1035] sm:text-3xl">Website SEO &amp; Health Auditor</h1>
@@ -275,14 +298,46 @@ export default function WebsiteSeoAuditorModule() {
 
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/>{error}</div>}
 
-      {running && progress && <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6" aria-live="polite">
-        <div className="flex items-center gap-3"><Loader2 className="h-5 w-5 animate-spin text-[#7C3AED]"/><div><h2 className="font-semibold text-[#1E1035]">Checking your website</h2><p className="mt-0.5 text-sm text-[#6D6582]">{progress.message}</p></div></div>
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">{[{key:'validating',label:'Validate URL'},{key:'connecting',label:'Discover'},{key:'crawling',label:'Check pages'},{key:'analyzing',label:'Analyze'},{key:'complete',label:'Build report'}].map((step,index) => { const stages=['validating','connecting','crawling','analyzing','complete']; const active=stages.indexOf(progress.stage)>=index; return <div key={step.key} className={`rounded-lg px-2 py-2 text-center text-[10px] font-semibold ${active ? 'bg-[#F5F3FF] text-[#6D28D9]' : 'bg-[#FAF9FE] text-[#9D95B3]'}`}>{index+1}. {step.label}</div>; })}</div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#F5F3FF]"><div className="h-full rounded-full bg-[#7C3AED] transition-all" style={{ width: Math.max(5, progress.totalPages ? progress.completedPages / progress.totalPages * 100 : 5) + '%' }}/></div>
-        {progress.currentUrl && <p className="mt-2 break-all text-[11px] text-[#9D95B3]">{progress.currentUrl}</p>}
+      {running && progress && <section className="audit-scan-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#17102B]/95 px-4 py-8 text-white backdrop-blur-xl" aria-live="polite" aria-label="Website audit in progress">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="audit-grid absolute inset-0 opacity-20"/>
+          <div className="audit-orb audit-orb-one absolute left-[12%] top-[12%] h-64 w-64 rounded-full bg-violet-500/30 blur-[90px]"/>
+          <div className="audit-orb audit-orb-two absolute bottom-[8%] right-[10%] h-72 w-72 rounded-full bg-indigo-400/20 blur-[100px]"/>
+        </div>
+        <div className="relative z-10 mx-auto w-full max-w-4xl">
+          <div className="mb-8 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-semibold tracking-wide"><span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10"><ShieldCheck className="h-5 w-5 text-violet-200"/></span><span>PRBSOLVER <span className="font-normal text-white/50">/ AUDIT ENGINE</span></span></div>
+            <span className="rounded-full border border-violet-200/20 bg-violet-300/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-100">Live scan</span>
+          </div>
+          <div className="grid items-center gap-8 rounded-[2rem] border border-white/10 bg-white/[0.06] p-5 shadow-2xl shadow-black/20 sm:p-9 lg:grid-cols-[1fr_1.1fr]">
+            <div className="relative mx-auto flex aspect-square w-full max-w-[310px] items-center justify-center">
+              <div className="audit-orbit audit-orbit-a absolute inset-[4%] rounded-full border border-violet-200/20"/>
+              <div className="audit-orbit audit-orbit-b absolute inset-[14%] rounded-full border border-dashed border-indigo-200/25"/>
+              <div className="audit-orbit audit-orbit-c absolute inset-[25%] rounded-full border border-violet-100/20"/>
+              <div className="audit-scan-beam absolute inset-[4%] rounded-full"/>
+              <span className="audit-node absolute left-[8%] top-[29%] h-2.5 w-2.5 rounded-full bg-violet-200 shadow-[0_0_18px_5px_rgba(196,181,253,.65)]"/>
+              <span className="audit-node audit-node-delay absolute right-[13%] top-[20%] h-2 w-2 rounded-full bg-cyan-200 shadow-[0_0_16px_4px_rgba(165,243,252,.55)]"/>
+              <span className="audit-node audit-node-delay-two absolute bottom-[15%] right-[25%] h-2.5 w-2.5 rounded-full bg-fuchsia-200 shadow-[0_0_18px_5px_rgba(240,171,252,.55)]"/>
+              <div className="relative flex h-[43%] w-[43%] flex-col items-center justify-center rounded-[2rem] border border-white/20 bg-gradient-to-br from-violet-400/25 to-indigo-500/20 shadow-[0_0_70px_rgba(139,92,246,.28)]">
+                <Globe2 className="h-10 w-10 text-violet-100"/>
+                <span className="mt-2 text-[9px] font-bold uppercase tracking-[0.22em] text-white/55">Analyzing</span>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-violet-200">Deep technical inspection</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Your site is under the microscope.</h2>
+              <p className="mt-3 text-sm leading-6 text-white/60">{progress.message}</p>
+              <div className="mt-6 flex items-center justify-between text-xs"><span className="font-semibold text-white/80">Audit progress</span><span className="font-mono text-violet-100">{Math.round(Math.min(100, Math.max(3, progress.totalPages ? progress.completedPages / progress.totalPages * 100 : 3)))}%</span></div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="audit-progress-fill h-full rounded-full bg-gradient-to-r from-violet-300 via-fuchsia-300 to-cyan-200" style={{ width: Math.max(3, progress.totalPages ? progress.completedPages / progress.totalPages * 100 : 3) + '%' }}/></div>
+              <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{key:'validating',label:'Validate',icon:ShieldCheck},{key:'connecting',label:'Discover',icon:Globe2},{key:'crawling',label:'Crawl',icon:Activity},{key:'analyzing',label:'Analyze',icon:FileSearch}].map((step,index) => { const stages=['validating','connecting','crawling','analyzing','complete']; const active=stages.indexOf(progress.stage)>=index; const StepIcon=step.icon; return <div key={step.key} className={`rounded-xl border p-3 transition-all ${active ? 'border-violet-200/30 bg-violet-300/15 text-violet-100' : 'border-white/10 bg-white/[0.03] text-white/35'}`}><StepIcon className="mb-2 h-4 w-4"/><p className="text-[10px] font-semibold">{step.label}</p></div>; })}</div>
+              <div className="mt-5 flex items-start gap-2 rounded-xl border border-white/10 bg-black/10 p-3"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-emerald-200"/><p className="min-w-0 text-[10px] leading-5 text-white/50">Secure scan in progress · {progress.currentUrl ? <span className="break-all text-white/75">{progress.currentUrl}</span> : 'Preparing website connection'}</p></div>
+            </div>
+          </div>
+          <p className="mt-5 text-center text-[10px] tracking-wide text-white/35">Checking pages, metadata, crawl signals, link health and mobile performance. Please keep this tab open.</p>
+        </div>
       </section>}
 
-      {result && <div className="space-y-5">
+      {result && <div className="audit-result-enter space-y-5">
         <section className="overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white">
           <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="min-w-0">
@@ -298,7 +353,7 @@ export default function WebsiteSeoAuditorModule() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-4 rounded-2xl bg-[#FAF9FE] p-4 sm:min-w-[190px] sm:flex-col sm:gap-2">
-              <div className={`flex h-20 w-20 items-center justify-center rounded-full border-[6px] border-[#DDD6FE] bg-white text-2xl font-bold tabular-nums ${scoreColor}`}>{result.score}</div>
+              <div className="relative flex h-28 w-28 items-center justify-center"><svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-label={`Health score ${result.score} out of 100`}><circle cx="50" cy="50" r="43" fill="none" stroke="#EDE9FE" strokeWidth="8"/><circle className="audit-score-ring" cx="50" cy="50" r="43" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeDasharray="270.18" strokeDashoffset={270.18 * (1 - result.score / 100)} /></svg><div className={`absolute text-3xl font-bold tabular-nums ${scoreColor}`}>{result.score}<span className="block text-center text-[9px] font-semibold uppercase tracking-wider text-[#9D95B3]">/ 100</span></div></div>
               <div className="sm:text-center"><p className="text-sm font-bold text-[#1E1035]">{result.grade}</p><p className="text-[10px] text-[#6D6582]">Technical health / 100</p></div>
             </div>
           </div>
