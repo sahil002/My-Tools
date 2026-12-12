@@ -202,7 +202,7 @@ assert.equal(malformedRobots.duplicateRules, 1);
 const blockAllRobots = analyzeRobotsTxt('https://example.com', 200, ['User-agent: *', 'Disallow: /'].join('\n'), ['https://example.com/']);
 assert.ok(blockAllRobots.issues.some((issue) => issue.code === 'robots-wildcard-block-all'));
 assert.equal(blockAllRobots.summary.blockedUrls, 1);
-const wildcardBlockAll = analyzeRobotsTxt('https://example.com', 200, ['User-agent: *', 'Disallow: /*'].join('\\n'), ['https://example.com/deep/path']);
+const wildcardBlockAll = analyzeRobotsTxt('https://example.com', 200, ['User-agent: *', 'Disallow: /*'].join('\n'), ['https://example.com/deep/path']);
 assert.ok(wildcardBlockAll.issues.some((issue) => issue.code === 'robots-wildcard-block-all'));
 assert.equal(wildcardBlockAll.summary.blockedUrls, 1);
 const missingRobots = analyzeRobotsTxt('https://example.com', 404, '', ['https://example.com/']);
