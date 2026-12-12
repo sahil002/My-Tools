@@ -6,7 +6,7 @@ type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 type AuditIssue = { code: string; severity: Severity; title: string; detail: string; recommendation: string; url?: string };
 type AuditLink = { url: string; finalUrl: string; status: number; statusText: string; statusExplanation: string; statusCategory: 'ok' | 'redirect' | 'broken' | 'unreachable' | 'verify'; type: 'internal' | 'external'; sourcePages: string[]; redirectCount: number; redirectChain: string[]; responseTimeMs: number; error?: string };
 type AuditPage = {
-  url: string; status: number; statusExplanation: string; title: string; description: string; canonical: string;
+  url: string; status: number; statusExplanation: string; contentType: string; isHtml: boolean; title: string; description: string; canonical: string;
   robots: string; h1Count: number; h2Count: number; imageCount: number;
   imagesMissingAlt: number; internalLinks: number; externalLinks: number;
   wordCount: number; responseTimeMs: number; bytes: number; issues: AuditIssue[];
@@ -73,7 +73,7 @@ function createReportPdf(result: AuditResult): Blob {
       '',
     ]),
     'PAGE-BY-PAGE SUMMARY',
-    ...result.pages.map((page) => 'HTTP ' + page.status + ' — ' + page.statusExplanation + ' | ' + page.title + ' | ' + page.url +
+    ...result.pages.map((page) => 'HTTP ' + page.status + ' — ' + page.statusExplanation + ' | ' + page.title + ' | ' + page.contentType + ' | ' + page.url +
       ' | H1: ' + page.h1Count + ' | Images missing alt: ' + page.imagesMissingAlt +
       ' | Issues: ' + page.issues.length),
     '',
@@ -305,8 +305,8 @@ export default function WebsiteSeoAuditorModule() {
         <section className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6">
           <h2 className="font-semibold">Page-by-page results</h2>
           <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
-            <thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Page</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">H1</th><th className="px-3 py-3 font-semibold">Images missing alt</th><th className="px-3 py-3 font-semibold">Load time</th><th className="px-3 py-3 font-semibold">Issues</th></tr></thead>
-            <tbody>{result.pages.map((page) => <tr key={page.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[360px] px-3 py-3"><p className="font-semibold text-[#1E1035]">{page.title || 'Untitled page'}</p><a href={page.url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[#7C3AED] hover:underline">{page.url}</a></td><td className="px-3 py-3 tabular-nums"><span className={`font-semibold ${page.status >= 400 ? 'text-red-600' : 'text-[#1E1035]'}`}>HTTP {page.status}</span><p className="mt-1 max-w-[230px] whitespace-normal text-[10px] leading-4 text-[#6D6582]">{page.statusExplanation}</p></td><td className="px-3 py-3 tabular-nums">{page.h1Count}</td><td className="px-3 py-3 tabular-nums">{page.imagesMissingAlt}/{page.imageCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(page.responseTimeMs)}</td><td className="px-3 py-3 tabular-nums">{page.issues.length}</td></tr>)}</tbody>
+            <thead><tr className="border-b border-[#EDE9FE] text-[#6D6582]"><th className="px-3 py-3 font-semibold">Page</th><th className="px-3 py-3 font-semibold">HTTP</th><th className="px-3 py-3 font-semibold">Content type</th><th className="px-3 py-3 font-semibold">H1</th><th className="px-3 py-3 font-semibold">Images missing alt</th><th className="px-3 py-3 font-semibold">Load time</th><th className="px-3 py-3 font-semibold">Issues</th></tr></thead>
+            <tbody>{result.pages.map((page) => <tr key={page.url} className="border-b border-[#F5F3FF] align-top"><td className="max-w-[360px] px-3 py-3"><p className="font-semibold text-[#1E1035]">{page.title || 'Untitled page'}</p><a href={page.url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[#7C3AED] hover:underline">{page.url}</a></td><td className="px-3 py-3 tabular-nums"><span className={`font-semibold ${page.status >= 400 ? 'text-red-600' : 'text-[#1E1035]'}`}>HTTP {page.status}</span><p className="mt-1 max-w-[230px] whitespace-normal text-[10px] leading-4 text-[#6D6582]">{page.statusExplanation}</p></td><td className="px-3 py-3 text-[10px] text-[#6D6582]">{page.contentType}</td><td className="px-3 py-3 tabular-nums">{page.isHtml ? page.h1Count : 'N/A'}</td><td className="px-3 py-3 tabular-nums">{page.imagesMissingAlt}/{page.imageCount}</td><td className="px-3 py-3 tabular-nums">{formatMs(page.responseTimeMs)}</td><td className="px-3 py-3 tabular-nums">{page.issues.length}</td></tr>)}</tbody>
           </table></div>
         </section>
         <p className="text-[11px] leading-5 text-[#9D95B3]">{result.disclaimer}</p>
