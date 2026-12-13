@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SEOHelmet } from '../../../src/components/SEOHelmet';
+import ReauditComparisonPanel from './ReauditComparisonPanel';
+import { compareReaudit, getReauditSiteKey, readReauditSnapshot, writeReauditSnapshot, type ReauditComparison, type ReauditSnapshot } from './reauditComparison';
 import { Activity, AlertCircle, AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, Download, ExternalLink, FileSearch, Globe2, Loader2, LockKeyhole, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
@@ -39,12 +41,13 @@ function safeText(value: unknown): string {
 function pdfEscape(value: string): string {
   return safeText(value).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
-function createReportPdf(result: AuditResult): Blob {
+function createReportPdf(result: AuditResult, comparison?: ReauditComparison | null): Blob {
   const lines = [
     'PRBSOLVER - WEBSITE SEO & HEALTH AUDIT',
     'Website: ' + result.auditedUrl,
     'Audited: ' + new Date(result.auditedAt).toLocaleString(),
     'SEO Health Score: ' + result.score + '/100 (' + result.grade + ')',
+    ...(comparison ? ['', 'RE-AUDIT COMPARISON', 'Previous score: ' + comparison.previous.score + '/100 | Current score: ' + comparison.current.score + '/100 | Change: ' + (comparison.scoreDelta > 0 ? '+' : '') + comparison.scoreDelta, 'Issues fixed: ' + comparison.fixed.length + ' | New issues: ' + comparison.newlyDetected.length + ' | Still present: ' + comparison.remaining.length, 'Severity improved: ' + comparison.severityImproved.length + ' | Severity worsened: ' + comparison.severityWorsened.length, ...comparison.fixed.slice(0, 12).map((issue) => 'FIXED: ' + issue.title + (issue.url ? ' — ' + issue.url : '')), ...comparison.newlyDetected.slice(0, 12).map((issue) => 'NEW: ' + issue.title + (issue.url ? ' — ' + issue.url : ''))] : []),
     ...(result.scoreBreakdown ? ['Score deductions — page findings: ' + result.scoreBreakdown.pagePenalty + ' | site-wide: ' + result.scoreBreakdown.sitePenalty + ' | broken links: ' + result.scoreBreakdown.brokenLinkPenalty, 'Scoring: ' + result.scoreBreakdown.note] : []),
     '',
     'SUMMARY',
@@ -163,6 +166,7 @@ export default function WebsiteSeoAuditorModule() {
   const [url, setUrl] = useState('');
   const [progress, setProgress] = useState<Progress | null>(null);
   const [result, setResult] = useState<AuditResult | null>(null);
+  const [reauditComparison, setReauditComparison] = useState<ReauditComparison | null>(null);
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
   const [features, setFeatures] = useState<FeatureState[]>([]);
@@ -225,10 +229,11 @@ export default function WebsiteSeoAuditorModule() {
     return result.links.filter((link) => link.statusCategory === linkFilter);
   }, [result, linkFilter]);
 
-  const runAudit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const runAudit = async (event?: React.FormEvent, targetOverride?: string) => {
+    event?.preventDefault();
+    const auditTarget = (targetOverride ?? url).trim();
+    if (!auditTarget) { setError('Please enter a website URL.'); return; }
     setError('');
-    setResult(null);
     setProgress({ stage: 'validating', message: 'Preparing secure website check…', completedPages: 0, totalPages: 10 });
     setRunning(true);
     let receivedResult: AuditResult | null = null;
@@ -236,7 +241,7 @@ export default function WebsiteSeoAuditorModule() {
       const response = await fetch(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({ url: auditTarget }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
@@ -272,8 +277,26 @@ export default function WebsiteSeoAuditorModule() {
       if (!receivedResult) {
         throw new Error('The audit connection ended before a report was returned. Please try again.');
       }
-      await new Promise((resolve) => window.setTimeout(resolve, 1250));
+      await new Promise((resolve) => window.setTimeout(resolve, 650));
+      const siteKey = getReauditSiteKey(receivedResult.auditedUrl || auditTarget);
+      const currentSnapshot: ReauditSnapshot = {
+        siteKey,
+        auditedUrl: receivedResult.auditedUrl,
+        auditedAt: receivedResult.auditedAt,
+        score: receivedResult.score,
+        issues: receivedResult.issues.map((issue) => ({ code: issue.code, severity: issue.severity, title: issue.title, detail: issue.detail, recommendation: issue.recommendation, url: issue.url })),
+        summary: { pagesCrawled: receivedResult.summary.pagesCrawled, linksChecked: receivedResult.summary.linksChecked, brokenLinks: receivedResult.summary.brokenLinks, verificationRequired: receivedResult.summary.verificationRequired, unreachableLinks: receivedResult.summary.unreachableLinks, redirectedLinks: receivedResult.summary.redirectedLinks },
+      };
+      try {
+        const storage = window.sessionStorage;
+        const previousSnapshot = readReauditSnapshot(storage, siteKey);
+        setReauditComparison(previousSnapshot ? compareReaudit(previousSnapshot, currentSnapshot) : null);
+        writeReauditSnapshot(storage, currentSnapshot);
+      } catch {
+        setReauditComparison(null);
+      }
       setResult(receivedResult);
+      setUrl(receivedResult.auditedUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Audit failed. Please try again.');
     } finally {
@@ -281,9 +304,14 @@ export default function WebsiteSeoAuditorModule() {
     }
   };
 
+  const rerunAudit = () => {
+    if (!result || running || !canAudit) return;
+    void runAudit(undefined, result.auditedUrl);
+  };
+
   const downloadPdf = () => {
     if (!result || !canExport) return;
-    const blob = createReportPdf(result);
+    const blob = createReportPdf(result, reauditComparison);
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = objectUrl;
@@ -375,6 +403,8 @@ export default function WebsiteSeoAuditorModule() {
         </div>
       </section>}
 
+      {reauditComparison && <ReauditComparisonPanel comparison={reauditComparison} />}
+      {result && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DDD6FE] bg-white p-4"><div><p className="text-sm font-semibold text-[#1E1035]">Verify your fixes with a fresh audit</p><p className="mt-1 text-xs text-[#6D6582]">Run the same website again. Your last successful result is kept if this run fails.</p></div><button type="button" onClick={rerunAudit} disabled={running || !canAudit} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6D28D9] disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw className="h-4 w-4"/> {running ? 'Re-audit running…' : 'Re-audit website'}</button></div>}
       {result && <div className="audit-result-enter space-y-5">
         <section className="overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white">
           <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
