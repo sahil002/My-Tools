@@ -51,8 +51,11 @@ for (const feature of defaults.features.filter((f) => f.plan === 'paid')) {
 }
 const basic = defaults.features.find((f) => f.key === 'seo-auditor.basic-audit')!;
 const paid = defaults.features.find((f) => f.key === 'seo-auditor.audit-history')!;
-const policy = (feature: typeof basic, overrides: Parameters<typeof canAccessFeature>[0] = {} as any) => canAccessFeature({
-  feature, globalKillSwitchEnabled: defaults.globalEnabled, planEntitled: feature.plan === 'free', ...overrides,
+const policy = (feature: typeof basic, overrides: Partial<Parameters<typeof canAccessFeature>[0]> = {}) => canAccessFeature({
+  feature: overrides.feature || feature,
+  globalKillSwitchEnabled: overrides.globalKillSwitchEnabled ?? defaults.globalEnabled,
+  planEntitled: overrides.planEntitled ?? feature.plan === 'free',
+  userOverride: overrides.userOverride,
 });
 assert.equal(policy(basic), true, 'Enabled free feature is available to free plan');
 assert.equal(policy(basic, { globalKillSwitchEnabled: false }), false, 'Global kill switch overrides all access');
