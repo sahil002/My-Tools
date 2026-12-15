@@ -447,6 +447,10 @@ export async function runWebsiteSeoAudit(
   let start: URL;
   try { start = new URL(inputUrl); } catch { throw new Error('Enter a valid website URL, including https:// or http://.'); }
   if (!['http:', 'https:'].includes(start.protocol) || start.username || start.password) throw new Error('Only public HTTP/HTTPS URLs without credentials are supported.');
+  // Validate the submitted host before probing robots.txt or sitemap.xml. Those
+  // optional checks intentionally swallow network errors, so relying on them
+  // alone could turn a private/loopback target into an apparently completed audit.
+  await resolvePublicAddress(start.hostname);
   if (!start.pathname || start.pathname === '/') start.pathname = '/';
   const normalizedStart = start.toString();
   const origin = start.origin;
