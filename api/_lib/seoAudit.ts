@@ -233,7 +233,7 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
   // Keep the strongest severity per affected page, then weight each affected page
   // separately. This makes mixed-severity results deterministic and order-independent.
   const pageGroups = new Map<string, Map<string, AuditIssue['severity']>>();
-  const siteSeverities = new Map<string, AuditIssue['severity]>();
+  const siteSeverities = new Map<string, AuditIssue['severity']>();
   for (const issue of issues) {
     if (issue.code.startsWith('broken-link-') || issue.code === 'link-access-restricted' || issue.code === 'link-unreachable') continue;
     if (issue.url) {
