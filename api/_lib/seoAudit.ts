@@ -214,25 +214,46 @@ export function explainHttpStatus(status: number): string {
   return 'Unknown or non-standard HTTP status code.';
 }
 
+function normalizeScoreIssueUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, '');
+    if ((url.protocol === 'https:' && url.port === '443') || (url.protocol === 'http:' && url.port === '80')) url.port = '';
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\\/+$/, '');
+    return url.toString();
+  } catch {
+    return value.trim();
+  }
+}
+
 export function calculateHealthScore(issues: AuditIssue[], pageCount: number, brokenLinkCount: number) {
   const weights: Record<AuditIssue['severity'], number> = { critical: 20, high: 8, medium: 3, low: 0.75, info: 0 };
-  const pageGroups = new Map<string, Set<string>>();
-  const siteKeys = new Set<string>();
+  const severityRank: Record<AuditIssue['severity'], number> = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
+  // Keep the strongest severity per affected page, then weight each affected page
+  // separately. This makes mixed-severity results deterministic and order-independent.
+  const pageGroups = new Map<string, Map<string, AuditIssue['severity']>>();
+  const siteSeverities = new Map<string, AuditIssue['severity]>();
   for (const issue of issues) {
     if (issue.code.startsWith('broken-link-') || issue.code === 'link-access-restricted' || issue.code === 'link-unreachable') continue;
     if (issue.url) {
-      const urls = pageGroups.get(issue.code) || new Set<string>();
-      urls.add(issue.url);
+      const urls = pageGroups.get(issue.code) || new Map<string, AuditIssue['severity']>();
+      const pageKey = normalizeScoreIssueUrl(issue.url);
+      const current = urls.get(pageKey);
+      if (!current || severityRank[issue.severity] > severityRank[current]) urls.set(pageKey, issue.severity);
       pageGroups.set(issue.code, urls);
-    } else siteKeys.add(issue.code);
+    } else {
+      const current = siteSeverities.get(issue.code);
+      if (!current || severityRank[issue.severity] > severityRank[current]) siteSeverities.set(issue.code, issue.severity);
+    }
   }
-  const pagePenalty = [...pageGroups.entries()].reduce((sum, [code, urls]) => {
-    const severity = issues.find((item) => item.code === code)?.severity || 'info';
-    return sum + weights[severity] * Math.min(1, urls.size / Math.max(1, pageCount));
+  const denominator = Math.max(1, Math.floor(Number.isFinite(pageCount) ? pageCount : 1));
+  const pagePenalty = [...pageGroups.values()].reduce((sum, pageSeverities) => {
+    const weightedPages = [...pageSeverities.values()].reduce((pageSum, severity) => pageSum + weights[severity], 0);
+    return sum + weightedPages / denominator;
   }, 0);
-  const sitePenalty = [...siteKeys].reduce((sum, code) =>
-    sum + weights[issues.find((item) => item.code === code)?.severity || 'info'], 0);
-  const brokenLinkPenalty = Math.min(15, Math.max(0, brokenLinkCount) * 1.5);
+  const sitePenalty = [...siteSeverities.values()].reduce((sum, severity) => sum + weights[severity], 0);
+  const brokenLinkPenalty = Math.min(15, Math.max(0, Number.isFinite(brokenLinkCount) ? brokenLinkCount : 0) * 1.5);
   const score = Math.max(0, Math.min(100, Math.round(100 - Math.min(100, pagePenalty + sitePenalty + brokenLinkPenalty))));
   return {
     score,
@@ -240,7 +261,7 @@ export function calculateHealthScore(issues: AuditIssue[], pageCount: number, br
       pagePenalty: Math.round(pagePenalty * 10) / 10,
       sitePenalty: Math.round(sitePenalty * 10) / 10,
       brokenLinkPenalty: Math.round(brokenLinkPenalty * 10) / 10,
-      note: 'Page findings are weighted by the share of audited pages affected. Site-wide findings are counted once. Broken links use a separate capped penalty. Unavailable PageSpeed data is excluded.',
+      note: 'Page findings are weighted per affected page and severity. Duplicate URLs are normalized before counting. Site-wide findings use the strongest severity once. Confirmed broken links use a separate capped penalty. Unavailable or unverified data is excluded.',
     },
   };
 }
