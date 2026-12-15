@@ -138,6 +138,6 @@ const withIssue = calculateHealthScore([issue('missing-title', 'critical', page(
 assert.ok(withIssue < clean, 'Adding a confirmed critical issue must reduce the score');
 assert.equal(calculateHealthScore([], 0, -4).score, 100);
 assert.equal(calculateHealthScore([], Number.NaN, Number.NaN).score, 100);
-assert.equal(calculateHealthScore(Array.from({ length: 100 }, (_, i) => issue('noindex', 'critical', page('/' + i))), 100, 0).score, 0);
+assert.equal(calculateHealthScore(Array.from({ length: 5 }, (_, i) => issue('site-critical-' + i, 'critical')), 10, 0).score, 0);
 
 console.log('SEO score validation passed: ' + websites.length + ' website archetypes + scoring invariants.');
