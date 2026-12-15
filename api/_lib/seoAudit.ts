@@ -218,9 +218,9 @@ function normalizeScoreIssueUrl(value: string): string {
   try {
     const url = new URL(value);
     url.hash = '';
-    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, '');
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
     if ((url.protocol === 'https:' && url.port === '443') || (url.protocol === 'http:' && url.port === '80')) url.port = '';
-    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\\/+$/, '');
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, '');
     return url.toString();
   } catch {
     return value.trim();
