@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { calculateHealthScore } from '../api/_lib/seoAudit';
 
 type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
-type FixtureIssue = { code: string; severity: Severity; url?: string };
+type FixtureIssue = { code: string; severity: Severity; title: string; detail: string; recommendation: string; url?: string };
 type WebsiteFixture = {
   name: string;
   archetype: string;
@@ -13,7 +13,7 @@ type WebsiteFixture = {
   rationale: string;
 };
 
-const issue = (code: string, severity: Severity, url?: string): FixtureIssue => ({ code, severity, ...(url ? { url } : {}) });
+const issue = (code: string, severity: Severity, url?: string): FixtureIssue => ({ code, severity, title: code, detail: 'Deterministic validation fixture', recommendation: 'Resolve the fixture finding', ...(url ? { url } : {}) });
 const page = (path: string) => 'https://example.test' + path;
 
 // These are stable, synthetic audit profiles. They model common website types and
