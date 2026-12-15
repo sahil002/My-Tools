@@ -46,3 +46,16 @@ The first working audit flow is now connected:
 ## Not enabled in V1
 
 Audit history, scheduled monitoring, extended crawl, competitor comparison, white-label reports, customer billing, and customer sign-in are future paid-tier work. Paid switches default OFF. User overrides are stored against email addresses and are enforced only when the API receives a valid Supabase Auth bearer token; customer sign-in is not currently exposed by the website.
+
+## SEO score validation
+
+The score calibration suite uses deterministic website archetypes rather than live third-party sites, so CI results do not fluctuate with uptime, bot protection, or rate limits. It covers small-business, blog, e-commerce, documentation, portfolio, and large-content-site profiles, plus scoring invariants:
+- severity is applied per affected page, with the strongest duplicate finding retained for that page;
+- URL fragments, www aliases, trailing slashes, and default ports do not inflate affected-page counts;
+- mixed severities are independent of finding order;
+- site-wide findings are counted once using their strongest severity;
+- only confirmed broken links affect the separate capped link penalty;
+- unavailable, unverified, and informational findings do not reduce the score;
+- scores remain within 0–100 and worsen monotonically as confirmed issues are added.
+
+Run with `bun run test:seo-auditor`.
