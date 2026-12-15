@@ -58,4 +58,8 @@ The score calibration suite uses deterministic website archetypes rather than li
 - unavailable, unverified, and informational findings do not reduce the score;
 - scores remain within 0–100 and worsen monotonically as confirmed issues are added.
 
+## Complete functional testing
+
+The functional suite runs as part of `bun run test:seo-auditor` and the production build. It verifies deterministic crawler rejection of loopback/private and unsafe URL inputs, HTTP status classification and error explanations, configured crawl/page/link/time/quota limits, PDF export wiring and its feature gate, admin global/individual switches, normalized user overrides, and free-versus-paid entitlement behavior. The suite is designed to run without contacting third-party websites or requiring production secrets; live Supabase quota persistence and authenticated admin UI interactions remain deployment-environment checks rather than simulated CI claims.
+
 Run with `bun run test:seo-auditor`.
