@@ -11,17 +11,17 @@ const check = (condition: unknown, message: string) => assert.ok(condition, mess
 // 1) Real crawler safety and error behavior: private/local targets must be rejected
 // before any outbound request. This is a deterministic SSRF regression test.
 await assert.rejects(
-  () => runWebsiteSeoAudit('http://127.0.0.1:3000'),
+  () => runWebsiteSeoAudit('http://127.0.0.1:3000', () => {}),
   /private|reserved|local network/i,
   'Crawler must reject loopback targets before connecting',
 );
 await assert.rejects(
-  () => runWebsiteSeoAudit('file:///etc/passwd'),
+  () => runWebsiteSeoAudit('file:///etc/passwd', () => {}),
   /HTTP|valid website URL|supported/i,
   'Crawler must reject non-HTTP protocols',
 );
 await assert.rejects(
-  () => runWebsiteSeoAudit('https://user:pass@example.com'),
+  () => runWebsiteSeoAudit('https://user:pass@example.com', () => {}),
   /credentials/i,
   'Crawler must reject credential-bearing URLs',
 );
