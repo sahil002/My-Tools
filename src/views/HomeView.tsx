@@ -185,94 +185,58 @@ export function HomeView() {
         schema={homeSchemas}
       />
 
-      {/* 1. HERO SECTION (Spacious, beautifully proportioned, clean & centered) */}
-      <section
-        id="hero-section"
-        aria-label="Search and Discovery"
-        className="w-full bg-[#FAF9FE] border-b border-[#EDE9FE] pt-8 pb-10 sm:pt-12 sm:pb-12 px-4 sm:px-6 lg:px-8 text-center relative overflow-hidden"
-      >
-        <div className="max-w-4xl mx-auto space-y-4 relative">
-          {/* Eyebrow badge */}
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-heading font-semibold text-[#7C3AED] bg-white border border-[#DDD6FE] shadow-2xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
-            <span>{tools.length} Tools &amp; Utilities · Fast Browser-Based Access</span>
-          </div>
-
-          {/* H1 Heading with Clean Proportions */}
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] text-[#1E1035] tracking-tight leading-[1.18] max-w-3xl mx-auto">
-            Turn Everyday Problems Into{' '}
-            <span className="bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent">
-              Instant Solutions
-            </span>
-          </h1>
-
-          {/* Subtext */}
-          <p className="font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed">
-            Find calculators, converters, text utilities, developer tools, and practical guides in one place. No sign-up required.
-          </p>
-
-          {/* Hero Search Bar */}
-          <div className="max-w-xl mx-auto pt-2">
-            <SearchBar
-              isHero={true}
-              showButton={true}
-              buttonText="Search"
-              placeholder="What do you need to solve?"
-            />
-          </div>
-
-          {/* Quick Filter Chips */}
-          <div className="pt-1 flex flex-wrap items-center justify-center gap-2 text-xs font-heading">
-            <span className="text-[#6D6582] font-medium mr-0.5">Popular:</span>
-            {[
-              ...tools.slice(0, 3).map((t) => ({ label: t.name, path: `/${t.category}/${t.slug}` })),
-              { label: `All ${tools.length} Tools`, path: '/tools' },
-            ].map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                onClick={() => navigate(chip.path)}
-                className="px-3 py-1 rounded-full bg-white text-[#1E1035] border border-[#EDE9FE] hover:border-[#7C3AED] hover:text-[#7C3AED] hover:bg-[#F5F3FF] shadow-2xs transition-all cursor-pointer font-medium text-xs"
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Value Propositions / Live Metrics Bar */}
-          <div className="pt-8 grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
-            <div className="flex items-center justify-center gap-2.5 p-3 rounded-xl bg-white border border-[#EDE9FE] shadow-2xs">
-              <Zap className="w-4 h-4 text-[#7C3AED] shrink-0" />
-              <div className="text-left">
-                <span className="text-xs font-heading font-bold text-[#1E1035] block leading-tight">Instant Compute</span>
-                <span className="text-[10px] text-[#6D6582]">Runs in your browser</span>
-              </div>
+      {/* Premium dimensional homepage hero */}
+      <section id="hero-section" aria-label="Search and Discovery" className="prb-home-hero w-full px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-5">
+          <div className="relative z-10 mx-auto w-full max-w-2xl text-center lg:mx-0 lg:text-left">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#DDD6FE] bg-white/85 px-4 py-2 text-[11px] font-bold tracking-[.12em] text-[#6D28D9] shadow-sm backdrop-blur">
+              <Sparkles className="h-4 w-4" /> YOUR EVERYDAY DIGITAL TOOLKIT
             </div>
-
-            <div className="flex items-center justify-center gap-2.5 p-3 rounded-xl bg-white border border-[#EDE9FE] shadow-2xs">
-              <Shield className="w-4 h-4 text-emerald-600 shrink-0" />
-              <div className="text-left">
-                <span className="text-xs font-heading font-bold text-[#1E1035] block leading-tight">100% Private</span>
-                <span className="text-[10px] text-[#6D6582]">Zero server data tracking</span>
-              </div>
+            <h1 className="mx-auto max-w-2xl font-heading text-[2.55rem] font-extrabold leading-[1.04] tracking-[-.055em] text-[#1E1035] sm:text-5xl lg:mx-0 lg:text-[4.2rem]">
+              Solve more. <span className="bg-gradient-to-r from-[#7C3AED] via-[#8B5CF6] to-[#4C1D95] bg-clip-text text-transparent">Do better.</span>
+              <span className="mt-2 block text-[.72em] leading-[1.12] tracking-[-.04em] text-[#4C3B65]">Your digital workspace starts here.</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#6D6582] sm:text-base lg:mx-0">
+              Practical calculators, smart browser tools, focused guides and digital services—connected in one carefully crafted platform.
+            </p>
+            <div className="prb-search-wrap mx-auto mt-7 max-w-xl lg:mx-0">
+              <SearchBar isHero={true} showButton={true} buttonText="Search" placeholder="What do you need to solve?" />
             </div>
-
-            <div className="flex items-center justify-center gap-2.5 p-3 rounded-xl bg-white border border-[#EDE9FE] shadow-2xs">
-              <Wrench className="w-4 h-4 text-[#7C3AED] shrink-0" />
-              <div className="text-left">
-                <span className="text-xs font-heading font-bold text-[#1E1035] block leading-tight">{tools.length} Active Tools</span>
-                <span className="text-[10px] text-[#6D6582]">Live updated registry</span>
-              </div>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs lg:justify-start">
+              <span className="mr-1 font-semibold text-[#80758F]">Popular now</span>
+              {[
+                ...tools.slice(0, 3).map((tool) => ({ label: tool.name, path: `/${tool.category}/${tool.slug}` })),
+                { label: `Explore all ${tools.length} tools`, path: '/tools' },
+              ].map((chip) => (
+                <button key={chip.label} type="button" onClick={() => navigate(chip.path)} className="rounded-full border border-[#DDD6FE] bg-white/85 px-3 py-2 font-semibold text-[#4B3B62] shadow-sm transition hover:-translate-y-0.5 hover:border-[#8B5CF6] hover:text-[#6D28D9]">
+                  {chip.label}
+                </button>
+              ))}
             </div>
-
-            <div className="flex items-center justify-center gap-2.5 p-3 rounded-xl bg-white border border-[#EDE9FE] shadow-2xs">
-              <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
-              <div className="text-left">
-                <span className="text-xs font-heading font-bold text-[#1E1035] block leading-tight">100% Free Forever</span>
-                <span className="text-[10px] text-[#6D6582]">No subscriptions or paywalls</span>
-              </div>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-semibold text-[#6D6582] lg:justify-start">
+              <span className="inline-flex items-center gap-1.5"><Shield className="h-4 w-4 text-emerald-600" /> Privacy-conscious tools</span>
+              <span className="inline-flex items-center gap-1.5"><Zap className="h-4 w-4 text-[#7C3AED]" /> Fast browser experience</span>
+              <span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-[#7C3AED]" /> No account required</span>
             </div>
           </div>
+
+          <div className="relative mx-auto w-full max-w-[590px]">
+            <div className="prb-hero-stage" aria-hidden="true">
+              <div className="prb-hero-glow" />
+              <div className="prb-hero-orbit" />
+              <div className="prb-hero-core"><Layers className="h-20 w-20" strokeWidth={1.35} /></div>
+              <div className="prb-hero-chip prb-hero-chip-one"><Calculator className="h-7 w-7" /><span><strong>Smart calculators</strong><small>Instant answers</small></span></div>
+              <div className="prb-hero-chip prb-hero-chip-two"><Cpu className="h-7 w-7" /><span><strong>Digital utilities</strong><small>Built for everyday work</small></span></div>
+              <div className="prb-hero-chip prb-hero-chip-three"><TrendingUp className="h-7 w-7" /><span><strong>Better decisions</strong><small>Clear tools and insights</small></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto mt-8 grid max-w-7xl grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="prb-metric flex items-center gap-3 rounded-2xl p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F1EAFF] text-[#7C3AED]"><Zap className="h-5 w-5"/></span><span><strong className="block text-sm font-extrabold text-[#1E1035]">Instant compute</strong><small className="text-[11px] text-[#6D6582]">Runs in your browser</small></span></div>
+          <div className="prb-metric flex items-center gap-3 rounded-2xl p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ECFDF5] text-emerald-600"><Shield className="h-5 w-5"/></span><span><strong className="block text-sm font-extrabold text-[#1E1035]">Privacy focused</strong><small className="text-[11px] text-[#6D6582]">Your inputs stay yours</small></span></div>
+          <div className="prb-metric flex items-center gap-3 rounded-2xl p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F1EAFF] text-[#7C3AED]"><Wrench className="h-5 w-5"/></span><span><strong className="block text-sm font-extrabold text-[#1E1035]">{tools.length} available tools</strong><small className="text-[11px] text-[#6D6582]">Growing tool collection</small></span></div>
+          <div className="prb-metric flex items-center gap-3 rounded-2xl p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FFF7E8] text-amber-500"><Star className="h-5 w-5 fill-current"/></span><span><strong className="block text-sm font-extrabold text-[#1E1035]">Free to explore</strong><small className="text-[11px] text-[#6D6582]">No subscription needed</small></span></div>
         </div>
       </section>
 
