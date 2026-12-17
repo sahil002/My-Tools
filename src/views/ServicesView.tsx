@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, Code2, Megaphone, MonitorSmartphone, Search, Video, Workflow, ShieldCheck, Clock3, Layers3, Send, Check, ChevronRight, Sparkles, Mail, AlertCircle } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, Code2, Megaphone, MonitorSmartphone, Search, Video, Workflow, Layers3, Send, Check, Sparkles, AlertCircle } from 'lucide-react';
 import { Link, useRouter } from '../context/RouterContext';
 import { SEOHelmet } from '../components/SEOHelmet';
 import { Breadcrumbs } from '../components/Breadcrumbs';
@@ -22,7 +22,6 @@ const process = [
   { n: '03', title: 'Build & review', text: 'We work in milestones and share progress for your feedback.' },
   { n: '04', title: 'Launch & handover', text: 'We complete agreed checks, launch and provide the handover.' },
 ];
-const base = 'https://www.prbsolver.com';
 const contactEndpoint = import.meta.env.VITE_CONTACT_FORM_ENDPOINT;
 const contactEmail = import.meta.env.VITE_CONTACT_EMAIL;
 
@@ -30,7 +29,7 @@ function ServiceInquiry({ selectedService }: { selectedService: string }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [details, setDetails] = useState('');
-  const [service, setService] = useState(selectedService);
+  const [service, setService] = useState(selectedService || 'Not sure yet');
   const [state, setState] = useState<'idle'|'sending'|'success'|'unconfigured'|'error'>('idle');
   const [error, setError] = useState('');
   const submit = async (event: React.FormEvent) => {
