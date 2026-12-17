@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
 import { SeoAuditorLandingView } from './views/SeoAuditorLandingView';
+import { ServicesView, ServiceDetailView } from './views/ServicesView';
 import { ToolsDirectoryView } from './views/ToolsDirectoryView';
 import { CategoriesDirectoryView } from './views/CategoriesDirectoryView';
 import { CategoryView } from './views/CategoryView';
@@ -132,6 +133,10 @@ function AppContent() {
 
 
     const firstSegment = segments[0];
+
+    // Public services hub and dedicated service detail pages.
+    if (firstSegment === 'services' && segments.length === 1) return <ServicesView />;
+    if (firstSegment === 'services' && segments.length === 2) return <ServiceDetailView slug={segments[1]} />;
 
     // Public product landing page; the interactive audit workspace stays on its private app route.
     if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
