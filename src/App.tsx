@@ -292,11 +292,11 @@ function AppContent() {
     <div className="min-h-screen flex flex-col bg-[#FAF9FE] text-[#1E1035] antialiased">
       <Header />
       {isHomeView ? (
-        <main id="main-content" className="flex-1 w-full">
+        <main id="main-content" key={cleanPath} className="prb-public-main flex-1 w-full">
           {renderView()}
         </main>
       ) : (
-        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <main id="main-content" key={cleanPath} className="prb-public-main flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
           {renderView()}
         </main>
       )}
