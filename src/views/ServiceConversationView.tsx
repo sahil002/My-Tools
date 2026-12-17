@@ -1,0 +1,19 @@
+import { useEffect, useState } from 'react';
+import { useRouter } from '../context/RouterContext';
+import { SEOHelmet } from '../components/SEOHelmet';
+import { Send, MessageCircle, LockKeyhole } from 'lucide-react';
+type Message = { id:string; sender_type:'customer'|'admin'; sender_name:string; body:string; created_at:string };
+export function ServiceConversationView() {
+  const { currentPath } = useRouter();
+  const token = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('token') || '' : '';
+  const [messages,setMessages]=useState<Message[]>([]);
+  const [subject,setSubject]=useState('Your PRBSolver project conversation');
+  const [status,setStatus]=useState('loading');
+  const [body,setBody]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const load=async()=>{if(!token){setStatus('invalid');return;}try{const r=await fetch('/api/services?action=conversation&token='+encodeURIComponent(token));const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Unable to open conversation');setMessages(d.messages||[]);setSubject(d.inquiry.subject);setStatus('ready');}catch(e:any){setError(e.message);setStatus('error');}};
+  useEffect(()=>{load();},[token]);
+  const send=async(e:any)=>{e.preventDefault();if(!body.trim())return;setBusy(true);setError('');try{const r=await fetch('/api/services',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'customer-message',accessToken:token,message:body.trim()})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Message could not be sent');setBody('');await load();}catch(e:any){setError(e.message);}finally{setBusy(false);}};
+  return <main className="mx-auto min-h-[75vh] max-w-3xl px-4 py-12"><SEOHelmet title="Project Conversation | PRBSolver" description="Continue your private project enquiry with PRBSolver." canonicalPath="/service-chat" noindex/><div className="overflow-hidden rounded-3xl border border-[#EDE9FE] bg-white shadow-sm"><header className="bg-[#251342] p-6 text-white"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#C4B5FD]"><LockKeyhole className="h-4 w-4"/> Private customer conversation</div><h1 className="mt-3 text-2xl font-extrabold">{subject}</h1><p className="mt-2 text-sm text-[#D7CBE8]">Your messages and PRBSolver replies are saved in this conversation.</p></header>{error&&<p className="m-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{status==='loading'?<p className="p-8 text-center text-sm text-[#6D6582]">Loading conversation…</p>:status!=='ready'?<p className="p-8 text-center text-sm text-[#6D6582]">This private conversation link is invalid or unavailable.</p>:<><div className="max-h-[55vh] min-h-64 space-y-3 overflow-y-auto p-5">{messages.map(m=><div key={m.id} className={'max-w-[88%] rounded-2xl p-4 '+(m.sender_type==='customer'?'ml-auto bg-[#F0EAFE]':'bg-[#F5F5F8]')}><p className="mb-1 text-[10px] font-bold text-[#7C3AED]">{m.sender_type==='customer'?'You':'PRBSolver'} · {new Date(m.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm leading-6 text-[#34254A]">{m.body}</p></div>)}</div><form onSubmit={send} className="flex gap-2 border-t border-[#EDE9FE] p-4"><textarea value={body} onChange={e=>setBody(e.target.value)} rows={2} maxLength={10000} placeholder="Write your message…" className="min-w-0 flex-1 rounded-xl border border-[#DDD6FE] p-3 text-sm"/><button disabled={busy||!body.trim()} className="self-end rounded-xl bg-[#7C3AED] p-3 text-white disabled:opacity-50"><Send className="h-4 w-4"/></button></form></>}</div><p className="mt-4 text-center text-xs text-[#8B849F]">Keep this private link safe. Anyone with the link can view and reply to this conversation.</p></main>;
+}
