@@ -434,7 +434,7 @@ export function Header() {
 
             {/* Explore Tools Button */}
             <Link
-              href="/website-seo-auditor"
+              href="/services"
               onClick={closeAll}
               className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold transition-colors ${
                 currentPath.startsWith('/services') ? 'bg-[#F5F3FF] text-[#7C3AED] border border-[#DDD6FE]' : 'text-[#1E1035] hover:bg-[#F5F3FF]'
