@@ -4,6 +4,7 @@ import {
   Wrench,
   BarChart3,
   MessageSquare,
+  BriefcaseBusiness,
   Sparkles,
   Heart,
   Megaphone,
@@ -139,6 +140,12 @@ export function AdminSidebar({
       name: 'Overview',
       path: '/admin/dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      id: 'nav-services',
+      name: 'Services & Customers',
+      path: '/admin/services',
+      icon: BriefcaseBusiness,
     },
     {
       id: 'nav-tools',
