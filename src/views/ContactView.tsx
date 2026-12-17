@@ -17,7 +17,7 @@ export function ContactView() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [reason, setReason] = useState(requestedService ? 'Service Inquiry' : 'Suggest a New Tool');
-  const [message, setMessage] = useState(requestedService ? `Service: ${requestedService}\nRequest: ${inquiryIntent}\n\nPlease share your requirements, questions or project details here.` : '');
+  const [message, setMessage] = useState(requestedService ? `Service: ${requestedService}\nRequest: ${inquiryIntent}\n\nProject / business name:\nWhat do you need built or improved?\nMain goals and requirements:\nBudget range (optional):\nPreferred timeline:\nQuestions or extra details:` : '');
 
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'unconfigured' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
