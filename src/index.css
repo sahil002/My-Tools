@@ -907,3 +907,23 @@
 }
 .prb-public-main h1 { text-wrap:balance; }
 .prb-public-main h2, .prb-public-main h3 { text-wrap:balance; }
+
+/* Matching dimensional polish for the private admin workspace. */
+#admin-shell-root {
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(196,181,253,.16),transparent 30%),
+    radial-gradient(ellipse at 96% 16%,rgba(221,214,254,.2),transparent 28%),
+    #FAF9FE;
+}
+#admin-shell-root :is(div,section,article)[class*="rounded-2xl"][class*="border"],
+#admin-shell-root :is(div,section,article)[class*="rounded-xl"][class*="border"] {
+  transition:transform .26s cubic-bezier(.2,.7,.2,1),box-shadow .26s ease,border-color .26s ease;
+}
+@media (hover:hover) and (pointer:fine) {
+  #admin-shell-root :is(div,section,article)[class*="rounded-2xl"][class*="border"]:hover,
+  #admin-shell-root :is(div,section,article)[class*="rounded-xl"][class*="border"]:hover {
+    transform:translateY(-2px);
+    box-shadow:0 14px 32px rgba(49,25,87,.075);
+    border-color:rgba(167,139,250,.52);
+  }
+}
