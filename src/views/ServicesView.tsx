@@ -54,6 +54,38 @@ export function ServicesView() {
           </div>
         </section>
 
+
+        <section className="grid gap-5 lg:grid-cols-3">
+          <div className="rounded-2xl border border-[#EDE9FE] bg-[#FAF9FE] p-6"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#7C3AED]">Built around your goals</p><h2 className="mt-3 text-xl font-extrabold text-[#1E1035]">Not one-size-fits-all packages.</h2><p className="mt-3 text-sm leading-7 text-[#6D6582]">We start with what you need, then define a practical scope, deliverables and timeline for your project.</p></div>
+          <div className="rounded-2xl border border-[#EDE9FE] bg-white p-6"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#7C3AED]">Connected capabilities</p><h2 className="mt-3 text-xl font-extrabold text-[#1E1035]">Build, launch and improve.</h2><p className="mt-3 text-sm leading-7 text-[#6D6582]">Bring development, creative production and optimization together when your project needs more than one discipline.</p></div>
+          <div className="rounded-2xl border border-[#EDE9FE] bg-white p-6"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#7C3AED]">Clear collaboration</p><h2 className="mt-3 text-xl font-extrabold text-[#1E1035]">Know what happens next.</h2><p className="mt-3 text-sm leading-7 text-[#6D6582]">Agree on scope and milestones before work begins, review progress along the way and confirm the handover.</p></div>
+        </section>
+
+        <section className="rounded-[28px] border border-[#EDE9FE] bg-[#FAF9FE] p-6 sm:p-9">
+          <div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#7C3AED]">From idea to outcome</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#1E1035]">What can we help you move forward?</h2><p className="mt-4 text-sm leading-7 text-[#6D6582]">Whether you are starting from scratch or improving something already live, we can scope the work around the next practical milestone.</p></div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {title:'Launch a business website',description:'Present your business clearly and give visitors a useful next step.'},
+              {title:'Validate a SaaS idea',description:'Shape an MVP, core workflows and the foundations for a product.'},
+              {title:'Create better ad content',description:'Develop short-form creative concepts and variations for testing.'},
+              {title:'Improve website visibility',description:'Identify technical SEO and experience issues worth prioritizing.'},
+            ].map((item) => <div key={item.title} className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><h3 className="font-bold text-[#1E1035]">{item.title}</h3><p className="mt-2 text-sm leading-6 text-[#6D6582]">{item.description}</p></div>)}
+          </div>
+        </section>
+
+        <section className="rounded-[28px] border border-[#EDE9FE] bg-white p-6 sm:p-9">
+          <div className="mx-auto max-w-2xl text-center"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#7C3AED]">Frequently asked questions</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#1E1035]">A few things you may want to know.</h2></div>
+          <div className="mx-auto mt-7 max-w-3xl divide-y divide-[#EDE9FE]">
+            {[
+              {q:'How do I get a price for my project?',a:'Send us your goals, required features and any timeline you have in mind. We will review the requirements and discuss a project-specific scope and quote.'},
+              {q:'Can I combine more than one service?',a:'Yes. For example, a website project may also need SEO foundations or ad creative support. We can discuss the right combination and sequence.'},
+              {q:'Do you work on existing websites and products?',a:'You can contact us about a new build or improvements to an existing website, SaaS product or campaign. We will first review the current setup and requirements.'},
+              {q:'What happens after I submit an inquiry?',a:'We review the information you share, clarify any important requirements and outline suitable next steps before any work is agreed.'},
+              {q:'Do you publish fixed package prices?',a:'Project requirements vary, so we provide a quote based on scope and deliverables rather than showing generic prices that may not fit your needs.'},
+            ].map((item) => <details key={item.q} className="group py-5"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-sm font-bold text-[#1E1035]">{item.q}<span className="text-xl font-normal text-[#7C3AED] transition group-open:rotate-45">+</span></summary><p className="mt-3 max-w-3xl pr-8 text-sm leading-7 text-[#6D6582]">{item.a}</p></details>)}
+          </div>
+        </section>
+
         <section className="rounded-[28px] border border-[#EDE9FE] bg-white p-6 sm:p-9">
           <div className="grid gap-8 lg:grid-cols-[.75fr_1.25fr]"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#7C3AED]">How we work</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#1E1035]">A clear process from idea to delivery.</h2><p className="mt-4 text-sm leading-7 text-[#6D6582]">You stay informed at every stage, with scope and expectations agreed before the build starts.</p></div><div className="grid gap-4 sm:grid-cols-2">{process.map((step) => <div key={step.number} className="rounded-2xl bg-[#FAF9FE] p-5"><p className="text-xs font-extrabold tracking-widest text-[#7C3AED]">{step.number}</p><h3 className="mt-3 font-bold text-[#1E1035]">{step.title}</h3><p className="mt-2 text-sm leading-6 text-[#6D6582]">{step.description}</p></div>)}</div></div>
         </section>
