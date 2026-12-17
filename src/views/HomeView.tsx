@@ -170,8 +170,8 @@ export function HomeView() {
   return (
     <div className="w-full">
       <SEOHelmet
-        title="Free Online Tools & Calculators"
-        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."
+        title="Free Online Tools, Calculators & Digital Services"
+        description="Explore free online tools and calculators, plus PRBSolver digital services for website development, SaaS products, advertising creatives and SEO."
         canonicalPath="/"
         breadcrumbs={[{ label: 'Home', path: '/' }]}
         schema={homeSchemas}
@@ -435,7 +435,30 @@ export function HomeView() {
           </div>
         </section>
 
-        {/* 5. TOOL CATEGORIES SECTION */}
+        {/* 5. DIGITAL SERVICES FEATURE */}
+        <section id="digital-services-section" aria-labelledby="digital-services-heading" className="overflow-hidden rounded-[28px] border border-[#DDD6FE] bg-white">
+          <div className="grid lg:grid-cols-[1.05fr_.95fr]">
+            <div className="p-6 sm:p-9 lg:p-11">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#6D28D9]"><Sparkles className="h-3.5 w-3.5" /> PRBSolver Services</span>
+              <h2 id="digital-services-heading" className="mt-5 max-w-xl text-2xl font-extrabold leading-tight tracking-tight text-[#1E1035] sm:text-3xl">Need more than a tool? Let's build it with you.</h2>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-[#6D6582]">We also help businesses plan and build websites, SaaS products, ad creatives and digital growth foundations—with clear scope and practical delivery.</p>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {['Website & landing page development','SaaS and web application development','UGC ad creatives','Meta Ads campaign support','Technical SEO & website optimization'].map((item) => <div key={item} className="flex items-start gap-2 text-xs leading-5 text-[#514963]"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7C3AED]" />{item}</div>)}
+              </div>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link href="/services" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]">Explore our services <ArrowUpRight className="h-4 w-4" /></Link>
+                <Link href="/contact" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#DDD6FE] px-5 py-3 text-sm font-semibold text-[#4F4863] transition-colors hover:border-[#7C3AED] hover:text-[#7C3AED]">Discuss a project</Link>
+              </div>
+            </div>
+            <div className="flex items-center border-t border-[#EDE9FE] bg-[#FAF9FE] p-5 sm:p-8 lg:border-l lg:border-t-0">
+              <div className="grid w-full grid-cols-2 gap-3">
+                {[{icon:Wrench,title:'Websites',desc:'Business sites & landing pages'},{icon:Layers,title:'SaaS products',desc:'Apps, dashboards & workflows'},{icon:Sparkles,title:'Ad creatives',desc:'UGC concepts & short-form ads'},{icon:TrendingUp,title:'Growth & SEO',desc:'Campaigns & technical improvements'}].map((item) => <div key={item.title} className="rounded-2xl border border-[#EDE9FE] bg-white p-4"><item.icon className="h-5 w-5 text-[#7C3AED]" /><h3 className="mt-3 text-sm font-bold text-[#1E1035]">{item.title}</h3><p className="mt-1 text-xs leading-5 text-[#8B849F]">{item.desc}</p></div>)}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. TOOL CATEGORIES SECTION */}
         <section
           id="categories-section"
           aria-labelledby="categories-heading"
