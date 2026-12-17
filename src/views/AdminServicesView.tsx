@@ -15,7 +15,7 @@ const emptyProject = { service_id:'',title:'',project_type:'Project',description
 const statuses = ['new','in_review','quoted','in_progress','completed','closed','spam'];
 const pretty = (s:string) => s.replaceAll('_',' ').replace(/\b\w/g, x=>x.toUpperCase());
 async function api(action:string, payload:any = {}) {
-  const response = await fetch('/api/admin/services', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify({action,...payload}) });
+  const response = await fetch('/api/admin/data?module=services', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify({action,...payload}) });
   const data = await response.json().catch(()=>({}));
   if (!response.ok || !data.success) throw new Error(data.error || 'Request failed');
   return data;
@@ -40,7 +40,7 @@ export function AdminServicesView() {
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      const response = await fetch('/api/admin/services', { credentials:'same-origin', headers:{Accept:'application/json'} });
+      const response = await fetch('/api/admin/data?module=services', { credentials:'same-origin', headers:{Accept:'application/json'} });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not load services.');
       setServices(data.services || []); setProjects(data.projects || []); setInquiries(data.inquiries || []);
