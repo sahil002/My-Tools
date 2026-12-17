@@ -21,6 +21,7 @@ export function ContactView() {
 
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'unconfigured' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [conversationUrl, setConversationUrl] = useState('');
 
   const contactEndpoint = import.meta.env.VITE_CONTACT_FORM_ENDPOINT;
   const contactEmail = import.meta.env.VITE_CONTACT_EMAIL;
@@ -43,37 +44,34 @@ export function ContactView() {
       return;
     }
 
-    // Check if a real backend submission provider is configured
-    if (typeof contactEndpoint !== 'string' || !contactEndpoint.trim()) {
-      // Do NOT display a fake success screen.
-      // Transparently inform the user of the unconfigured state.
-      setStatus('unconfigured');
-      return;
-    }
-
     setIsSubmittingTrue();
     try {
-      const response = await fetch(contactEndpoint, {
+      const serviceSlug = requestedService.toLowerCase().includes('website') ? 'website-development'
+        : requestedService.toLowerCase().includes('saas') ? 'saas-development'
+        : requestedService.toLowerCase().includes('ugc') ? 'ugc-ad-creatives'
+        : requestedService.toLowerCase().includes('meta') ? 'meta-ads-management'
+        : requestedService.toLowerCase().includes('seo') ? 'seo-website-optimization' : '';
+      const response = await fetch('/api/services', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          name: name.trim(),
-          email: trimmedEmail,
-          reason,
-          message: trimmedMessage,
+          action: 'submit', name: name.trim(), email: trimmedEmail,
+          subject: requestedService ? requestedService + ' — ' + inquiryIntent : reason,
+          serviceSlug,
+          brief: trimmedMessage,
         }),
       });
-
-      if (!response.ok) {
-        throw new Error('Unable to send message. Please try again later.');
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.success || !payload?.accessToken) {
+        throw new Error(payload?.error || 'Unable to save your enquiry. Please try again.');
       }
-
+      const url = '/service-chat?token=' + encodeURIComponent(payload.accessToken);
+      setConversationUrl(url);
+      try { localStorage.setItem('prbsolver_service_conversation_' + payload.inquiry.id, url); } catch { /* optional convenience only */ }
       setStatus('success');
     } catch (err: unknown) {
       setStatus('error');
-      setErrorMessage(
-        err instanceof Error ? err.message : 'An unexpected error occurred while transmitting your message.'
-      );
+      setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred while saving your enquiry.');
     }
   };
 
@@ -112,6 +110,14 @@ export function ContactView() {
           <p className="text-xs sm:text-sm font-sans text-[#6D6582] max-w-md mx-auto">
             {requestedService ? "Thank you for your project enquiry. We will review the details and follow up using the email address you provided." : "Thank you for reaching out. We review submitted feedback and tool suggestions regularly."}
           </p>
+          {conversationUrl && (
+            <div className="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] p-4 text-left">
+              <p className="text-sm font-bold text-[#1E1035]">Your private project conversation is ready</p>
+              <p className="mt-1 text-xs leading-5 text-[#6D6582]">Save this private link. You can return here to read PRBSolver replies and continue messaging us.</p>
+              <a href={conversationUrl} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#7C3AED] px-4 py-2 text-xs font-bold text-white">Open conversation</a>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(window.location.origin + conversationUrl)} className="ml-2 mt-3 rounded-lg border border-[#DDD6FE] bg-white px-4 py-2 text-xs font-bold text-[#6D28D9]">Copy private link</button>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => {
