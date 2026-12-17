@@ -130,10 +130,10 @@ export function HomeView() {
     {
       '@type': 'Organization',
       '@id': `${siteBaseUrl}/#organization`,
-      name: 'Online Tools',
+      name: 'PRBSolver',
       url: siteBaseUrl,
       logo: `${siteBaseUrl}/favicon.svg`,
-      description: 'Free, fast, and privacy-preserving web calculators, converters, text utilities, and developer tools.',
+      description: 'PRBSolver provides free online tools and calculators alongside professional digital development and marketing services.',
       sameAs: [],
     },
     {
@@ -141,7 +141,7 @@ export function HomeView() {
       '@id': `${siteBaseUrl}/#website`,
       name: 'Online Tools',
       url: siteBaseUrl,
-      description: 'Use practical calculators, converters, text tools, and other online utilities to get everyday tasks done quickly.',
+      description: 'Explore practical online tools and calculators or work with PRBSolver on websites, SaaS products and digital services.',
       publisher: {
         '@id': `${siteBaseUrl}/#organization`,
       },
@@ -435,7 +435,22 @@ export function HomeView() {
           </div>
         </section>
 
-        {/* 5. TOOL CATEGORIES SECTION */}
+        {/* 5. DIGITAL SERVICES */}
+        <section id="digital-services-section" aria-labelledby="digital-services-heading" className="rounded-3xl border border-[#DDD6FE] bg-white p-6 sm:p-8 lg:p-10">
+          <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]"><Layers className="h-3.5 w-3.5"/> Beyond ready-made products</span>
+              <h2 id="digital-services-heading" className="mt-3 text-2xl sm:text-3xl font-heading font-extrabold tracking-tight text-[#1E1035]">Need a digital solution built for your business?</h2>
+              <p className="mt-2 text-sm leading-6 text-[#6D6582]">Alongside our free tools and SaaS products, PRBSolver helps businesses build websites, software products and marketing experiences.</p>
+            </div>
+            <Link href="/services" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-bold text-white hover:bg-[#6D28D9]">Explore our services <ArrowRight className="h-4 w-4"/></Link>
+          </div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[{title:'Website Development',text:'Business websites and landing pages.',icon:Wrench,path:'/services/website-development'},{title:'SaaS Development',text:'Custom platforms and web applications.',icon:Layers,path:'/services/saas-development'},{title:'UGC & Meta Ads',text:'Creative production and paid social campaigns.',icon:TrendingUp,path:'/services/ugc-ad-creatives'},{title:'SEO Optimization',text:'Technical audits and website improvements.',icon:Shield,path:'/services/seo-optimization'}].map(item=>{const Icon=item.icon;return <Link key={item.title} href={item.path} className="group rounded-2xl border border-[#EDE9FE] bg-[#FAF9FE] p-4 transition-colors hover:border-[#C4B5FD]"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#DDD6FE] text-[#7C3AED]"><Icon className="h-4 w-4"/></div><h3 className="mt-3 text-sm font-bold text-[#1E1035]">{item.title}</h3><p className="mt-1 text-xs leading-5 text-[#6D6582]">{item.text}</p></Link>})}
+          </div>
+        </section>
+
+        {/* 6. TOOL CATEGORIES SECTION */}
         <section
           id="categories-section"
           aria-labelledby="categories-heading"

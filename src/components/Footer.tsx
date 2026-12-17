@@ -212,6 +212,11 @@ export function Footer() {
             </h3>
             <ul className="space-y-2.5 text-xs">
               <li>
+                <Link href="/services" className="text-[#6D6582] hover:text-[#7C3AED] transition-colors font-medium">
+                  Digital Services
+                </Link>
+              </li>
+              <li>
                 <Link href="/about" className="text-[#6D6582] hover:text-[#7C3AED] transition-colors font-medium">
                   About Us
                 </Link>

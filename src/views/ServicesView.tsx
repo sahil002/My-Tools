@@ -1,0 +1,96 @@
+import React, { useState } from 'react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, Code2, Megaphone, MonitorSmartphone, Search, Video, Workflow, Layers3, Send, Check, Sparkles, AlertCircle } from 'lucide-react';
+import { Link, useRouter } from '../context/RouterContext';
+import { SEOHelmet } from '../components/SEOHelmet';
+import { Breadcrumbs } from '../components/Breadcrumbs';
+import { submitToolRequest } from '../services/toolRequestsService';
+
+type Service = {
+  slug: string; title: string; short: string; description: string; icon: React.ElementType;
+  deliverables: string[]; outcomes: string[]; timeline: string; fit: string;
+};
+const services: Service[] = [
+  { slug: 'website-development', title: 'Website Development', short: 'Fast, responsive websites built around your business goals.', description: 'From a focused landing page to a complete business website, we plan and build a polished web experience that is easy to use, maintain and grow.', icon: MonitorSmartphone, deliverables: ['Business and company websites', 'Landing pages and lead-generation pages', 'E-commerce storefronts', 'Responsive layouts and performance foundations', 'Content structure and on-page SEO basics'], outcomes: ['A clear, credible online presence', 'A mobile-friendly customer journey', 'A website structured for future growth'], timeline: 'Scoped after requirements review', fit: 'Businesses, founders and teams that need a professional web presence.' },
+  { slug: 'saas-development', title: 'SaaS Development', short: 'Turn a product idea into a practical, scalable software platform.', description: 'We help shape and build web-based software, from the first usable release to a more capable product with dashboards, roles and workflows.', icon: Workflow, deliverables: ['Product discovery and feature planning', 'SaaS MVPs and custom web applications', 'User dashboards and admin panels', 'Authentication and role-based access', 'Database and API integration'], outcomes: ['A focused first release', 'Maintainable product foundations', 'A roadmap for future iterations'], timeline: 'Milestones agreed after discovery', fit: 'Startups, founders and businesses building internal or customer-facing software.' },
+  { slug: 'ugc-ad-creatives', title: 'UGC Ad Creatives', short: 'Short-form creative concepts designed for social-first campaigns.', description: 'Develop scroll-stopping creative concepts and edited short-form assets for product and service campaigns, with clear hooks and calls to action.', icon: Video, deliverables: ['Creative angles and hooks', 'Short-form video ad editing', 'Captions, overlays and calls to action', 'Platform-ready aspect ratios and exports', 'Creative variations for testing'], outcomes: ['A consistent creative direction', 'Campaign-ready social assets', 'More structured creative testing'], timeline: 'Agreed per creative batch', fit: 'Brands and online sellers that need fresh social ad creative.' },
+  { slug: 'meta-ads-management', title: 'Meta Ads Management', short: 'Structured Facebook and Instagram campaigns with measurable goals.', description: 'Plan, launch and improve Meta advertising campaigns around a defined objective, audience, budget and creative testing approach.', icon: Megaphone, deliverables: ['Campaign and account review', 'Campaign structure and setup', 'Audience and placement planning', 'Creative testing recommendations', 'Performance monitoring and reporting'], outcomes: ['Clear campaign objectives and structure', 'More disciplined testing decisions', 'Actionable performance reporting'], timeline: 'Monthly or project-based scope', fit: 'Businesses ready to invest in paid social and track campaign outcomes.' },
+  { slug: 'seo-optimization', title: 'SEO & Website Optimization', short: 'Technical improvements that help search engines and visitors.', description: 'Identify and prioritize technical SEO, indexability, content structure and website performance improvements using practical audits and implementation support.', icon: Search, deliverables: ['Technical SEO and indexability review', 'Metadata and heading structure review', 'Sitemap and robots.txt checks', 'Broken link and redirect review', 'Prioritized implementation recommendations'], outcomes: ['A clearer technical SEO baseline', 'Issues prioritized by impact', 'A practical improvement plan'], timeline: 'Audit or ongoing optimization scope', fit: 'Website owners who want to improve technical quality and organic visibility.' },
+  { slug: 'automation-integrations', title: 'Automation & Integrations', short: 'Connect tools and simplify repetitive business workflows.', description: 'Reduce manual work by connecting the systems your team already uses and building focused workflow automation.', icon: Layers3, deliverables: ['Workflow and process review', 'API and third-party integrations', 'Form and notification automation', 'Data handoff and reporting workflows', 'Documentation and handover'], outcomes: ['Less repetitive manual work', 'More consistent information flow', 'Documented workflows your team can maintain'], timeline: 'Scoped around systems and complexity', fit: 'Small teams and businesses looking to streamline operations.' },
+];
+const process = [
+  { n: '01', title: 'Discovery', text: 'We understand your goals, audience, requirements and constraints.' },
+  { n: '02', title: 'Proposal', text: 'You receive a clear scope, deliverables, timeline and project estimate.' },
+  { n: '03', title: 'Build & review', text: 'We work in milestones and share progress for your feedback.' },
+  { n: '04', title: 'Launch & handover', text: 'We complete agreed checks, launch and provide the handover.' },
+];
+
+function ServiceInquiry({ selectedService }: { selectedService: string }) {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [details, setDetails] = useState('');
+  const [service, setService] = useState(selectedService || 'Not sure yet');
+  const [state, setState] = useState<'idle'|'sending'|'success'|'error'>('idle');
+  const [error, setError] = useState('');
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault(); setError('');
+    if (!name.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim()) || details.trim().length < 20) {
+      setError('Please enter your name, a valid email and at least 20 characters about your project.'); return;
+    }
+    setState('sending');
+    try {
+      // Reuse PRBSolver's existing request pipeline so inquiries are saved locally
+      // immediately and synchronized to the existing admin Requests inbox.
+      submitToolRequest({
+        toolName: `[Service Inquiry] ${service}`,
+        category: 'Digital Services',
+        description: details.trim(),
+        useCase: 'Agency project inquiry submitted from the Services pages.',
+        requesterName: name.trim(),
+        requesterEmail: email.trim(),
+      });
+      setState('success');
+    } catch (e) { setState('error'); setError(e instanceof Error ? e.message : 'Unable to save your inquiry.'); }
+  };
+  return <section id="service-inquiry" className="rounded-3xl border border-[#DDD6FE] bg-white p-6 sm:p-9 shadow-[0_8px_28px_rgba(30,16,53,0.04)]">
+    <div className="max-w-2xl mb-6"><span className="text-xs font-bold uppercase tracking-[0.16em] text-[#7C3AED]">Start a project</span><h2 className="mt-2 text-2xl sm:text-3xl font-heading font-extrabold tracking-tight text-[#1E1035]">Tell us what you’re planning.</h2><p className="mt-2 text-sm leading-6 text-[#6D6582]">Share a little about your goals. We’ll use the details to understand the scope before discussing timelines or pricing.</p></div>
+    {state === 'success' ? <div role="status" className="rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] p-6 text-center"><CheckCircle2 className="mx-auto h-8 w-8 text-green-600"/><h3 className="mt-3 font-bold text-[#1E1035]">Inquiry sent</h3><p className="mt-1 text-sm text-[#6D6582]">Thanks for sharing your project. We’ll review the details.</p></div> :
+    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <label className="text-xs font-semibold text-[#1E1035]">Your name<input required value={name} onChange={e=>setName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/10" placeholder="Name"/></label>
+      <label className="text-xs font-semibold text-[#1E1035]">Work email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/10" placeholder="you@company.com"/></label>
+      <label className="sm:col-span-2 text-xs font-semibold text-[#1E1035]">Service you’re interested in<select value={service} onChange={e=>setService(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#7C3AED]">{services.map(s=><option key={s.slug} value={s.title}>{s.title}</option>)}<option value="Not sure yet">Not sure yet</option></select></label>
+      <label className="sm:col-span-2 text-xs font-semibold text-[#1E1035]">Project details<textarea required rows={5} value={details} onChange={e=>setDetails(e.target.value)} className="mt-1.5 w-full resize-y rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/10" placeholder="What are you trying to build or achieve? Include any useful requirements, links or target dates."/></label>
+      {error && <p role="alert" className="sm:col-span-2 flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700"><AlertCircle className="h-4 w-4 shrink-0"/>{error}</p>}
+      <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><button disabled={state==='sending'} className="inline-flex items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#6D28D9] disabled:opacity-60"><Send className="h-4 w-4"/>{state==='sending'?'Sending inquiry':'Send project inquiry'}</button><span className="text-[11px] text-[#8B849F]">No commitment. Scope and pricing are discussed after review.</span></div>
+    </form>}
+  </section>;
+}
+
+export function ServicesView({ serviceSlug }: { serviceSlug?: string }) {
+  const { currentPath } = useRouter();
+  const selected = services.find(s => s.slug === serviceSlug);
+  if (serviceSlug && !selected) return <div className="mx-auto max-w-3xl py-20 text-center"><h1 className="text-2xl font-bold text-[#1E1035]">Service not found</h1><Link href="/services" className="mt-4 inline-flex text-[#7C3AED]">Explore services <ArrowRight className="ml-2 h-4 w-4"/></Link></div>;
+  const isDetail = Boolean(selected);
+  const title = selected ? `${selected.title} Services` : 'Digital Services for Your Next Move';
+  const description = selected ? selected.description : 'From business websites and SaaS products to creative campaigns and technical SEO, get practical digital support from one team.';
+  return <div className="mx-auto max-w-7xl space-y-10 sm:space-y-14">
+    <SEOHelmet title={selected ? `${selected.title} | PRBSolver Services` : 'Digital Services & Development Agency | PRBSolver'} description={description} canonicalPath={currentPath} breadcrumbs={[{label:'Home',path:'/'},{label:'Services',path:'/services'},...(selected?[{label:selected.title,path:`/services/${selected.slug}`}]:[])]}/>
+    <Breadcrumbs items={[{label:'Services',path:'/services'},...(selected?[{label:selected.title,path:`/services/${selected.slug}`}]:[])]}/>
+    <section className="relative overflow-hidden rounded-[28px] border border-[#DDD6FE] bg-white">
+      <div className="grid lg:grid-cols-[1.12fr_.88fr]">
+        <div className="relative z-10 p-7 sm:p-10 lg:p-14">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]"><Sparkles className="h-3.5 w-3.5"/> PRBSolver Digital Services</span>
+          <h1 className="mt-5 max-w-2xl text-3xl sm:text-4xl lg:text-[3.25rem] font-heading font-extrabold leading-[1.1] tracking-tight text-[#1E1035]">{selected ? selected.title : <>Build better digital experiences.<span className="text-[#7C3AED]"> Grow with confidence.</span></>}</h1>
+          <p className="mt-5 max-w-xl text-sm sm:text-base leading-7 text-[#6D6582]">{selected ? selected.description : 'We design, build and improve digital products and marketing experiences for businesses that want practical solutions, clear communication and room to grow.'}</p>
+          <div className="mt-7 flex flex-wrap gap-3"><a href="#service-inquiry" className="inline-flex items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-bold text-white hover:bg-[#6D28D9]">Discuss your project <ArrowUpRight className="h-4 w-4"/></a>{!selected && <Link href="/tools" className="inline-flex items-center gap-2 rounded-xl border border-[#EDE9FE] px-5 py-3 text-sm font-semibold text-[#1E1035] hover:border-[#DDD6FE]">Explore our products <ArrowRight className="h-4 w-4"/></Link>}</div>
+          <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#6D6582]"><span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600"/> Clear project scope</span><span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600"/> Milestone-based delivery</span><span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-green-600"/> Practical handover</span></div>
+        </div>
+        <div className="relative min-h-[260px] lg:min-h-full bg-[#F5F3FF] p-6 sm:p-9 flex items-center"><div className="w-full rounded-2xl border border-[#DDD6FE] bg-white p-5 sm:p-7 shadow-[0_12px_36px_rgba(30,16,53,0.06)]"><div className="flex items-center justify-between border-b border-[#EDE9FE] pb-4"><div><p className="text-[10px] uppercase tracking-[.18em] text-[#8B849F] font-bold">How we work</p><p className="mt-1 font-bold text-[#1E1035]">Strategy to delivery</p></div><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Code2 className="h-5 w-5"/></div></div><div className="mt-5 space-y-4">{process.map((p,i)=><div key={p.n} className="flex gap-3"><span className="font-mono text-xs font-bold text-[#7C3AED]">{p.n}</span><div><p className="text-sm font-bold text-[#1E1035]">{p.title}</p><p className="mt-0.5 text-xs leading-5 text-[#6D6582]">{p.text}</p></div></div>)}</div></div></div>
+      </div>
+    </section>
+    {selected ? <section className="grid gap-5 lg:grid-cols-[1fr_1fr]"><div className="rounded-2xl border border-[#EDE9FE] bg-white p-6 sm:p-8"><h2 className="text-xl font-bold text-[#1E1035]">What’s included</h2><ul className="mt-5 space-y-3">{selected.deliverables.map(x=><li key={x} className="flex gap-2.5 text-sm text-[#4F4863]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#7C3AED] mt-0.5"/>{x}</li>)}</ul></div><div className="rounded-2xl border border-[#EDE9FE] bg-white p-6 sm:p-8"><h2 className="text-xl font-bold text-[#1E1035]">What we work towards</h2><ul className="mt-5 space-y-3">{selected.outcomes.map(x=><li key={x} className="flex gap-2.5 text-sm text-[#4F4863]"><CheckCircle2 className="h-4 w-4 shrink-0 text-green-600 mt-0.5"/>{x}</li>)}</ul><div className="mt-6 border-t border-[#EDE9FE] pt-5"><p className="text-xs font-bold text-[#1E1035]">Typical engagement</p><p className="mt-1 text-sm text-[#6D6582]">{selected.timeline}</p><p className="mt-4 text-xs font-bold text-[#1E1035]">Who it’s for</p><p className="mt-1 text-sm text-[#6D6582]">{selected.fit}</p></div></div></section> :
+    <section><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#7C3AED]">What we do</p><h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E1035]">Services built around real business needs</h2></div><p className="max-w-md text-sm leading-6 text-[#6D6582]">Choose a service to explore its scope, or tell us about a combined project.</p></div><div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{services.map(s=>{const Icon=s.icon;return <article key={s.slug} className="group rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6 transition-colors hover:border-[#C4B5FD]"><div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED]"><Icon className="h-5 w-5"/></div><h3 className="mt-4 text-lg font-bold text-[#1E1035]">{s.title}</h3><p className="mt-2 min-h-[52px] text-sm leading-6 text-[#6D6582]">{s.short}</p><Link href={`/services/${s.slug}`} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#7C3AED]">Explore service <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1"/></Link></article>})}</div></section>}
+    <section className="grid gap-5 md:grid-cols-4">{process.map(p=><div key={p.n} className="rounded-2xl border border-[#EDE9FE] bg-white p-5"><span className="font-mono text-xs font-bold text-[#7C3AED]">{p.n}</span><h3 className="mt-3 font-bold text-[#1E1035]">{p.title}</h3><p className="mt-2 text-xs leading-5 text-[#6D6582]">{p.text}</p></div>)}</section>
+    <ServiceInquiry selectedService={selected?.title || ''}/>
+    <section className="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"><div><h2 className="text-lg font-bold text-[#1E1035]">Looking for ready-to-use solutions?</h2><p className="mt-1 text-sm text-[#6D6582]">Explore PRBSolver’s free calculators, online tools and growing SaaS products.</p></div><Link href="/tools" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white border border-[#DDD6FE] px-4 py-3 text-sm font-bold text-[#7C3AED]">Browse products <ArrowRight className="h-4 w-4"/></Link></section>
+  </div>;
+}
