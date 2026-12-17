@@ -41,6 +41,14 @@ import {
 
 export function HomeView() {
   const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
+  const [featuredServices, setFeaturedServices] = useState<Array<{slug:string;title:string;short_description:string}>>([]);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/services?action=list').then(r => r.json()).then(data => {
+      if (active && data?.success) setFeaturedServices((data.items || []).filter((item:any) => item.is_featured));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -443,7 +451,7 @@ export function HomeView() {
               <h2 id="digital-services-heading" className="mt-5 max-w-xl text-2xl font-extrabold leading-tight tracking-tight text-[#1E1035] sm:text-3xl">Our Digital Agency Services: We build more than tools.</h2>
               <p className="mt-4 max-w-xl text-sm leading-7 text-[#6D6582]">PRBSolver is also your digital services partner. We design and develop websites and SaaS products, create UGC ad creatives, support Meta campaigns and improve technical SEO—all alongside the digital products we build.</p>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {['Website & landing page development','SaaS and web application development','UGC ad creatives','Meta Ads campaign support','Technical SEO & website optimization'].map((item) => <div key={item} className="flex items-start gap-2 text-xs leading-5 text-[#514963]"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7C3AED]" />{item}</div>)}
+                {featuredServices.map((item) => <Link key={item.slug} href={'/services/'+item.slug} className="flex items-start gap-2 text-xs leading-5 text-[#514963] hover:text-[#7C3AED]"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7C3AED]" /><span>{item.title}</span></Link>)}
               </div>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link href="/services" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]">Explore our services <ArrowUpRight className="h-4 w-4" /></Link>
