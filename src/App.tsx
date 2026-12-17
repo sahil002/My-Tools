@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
+import { ServicesView } from './views/ServicesView';
 import { SeoAuditorLandingView } from './views/SeoAuditorLandingView';
 import { ToolsDirectoryView } from './views/ToolsDirectoryView';
 import { CategoriesDirectoryView } from './views/CategoriesDirectoryView';
@@ -132,6 +133,12 @@ function AppContent() {
 
 
     const firstSegment = segments[0];
+
+    // Public services directory and individual service landing pages.
+    if (firstSegment === 'services') {
+      if (segments.length === 1) return <ServicesView />;
+      if (segments.length === 2) return <ServicesView serviceSlug={segments[1]} />;
+    }
 
     // Public product landing page; the interactive audit workspace stays on its private app route.
     if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
