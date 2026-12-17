@@ -25,6 +25,12 @@ export function getAllSitemapRoutes(customBaseUrl?: string): SitemapRoute[] {
     { path: '/', priority: '1.0', changefreq: 'weekly' },
     { path: '/tools', priority: '0.9', changefreq: 'daily' },
     { path: '/website-seo-auditor', priority: '0.8', changefreq: 'weekly' },
+    { path: '/services', priority: '0.9', changefreq: 'weekly' },
+    { path: '/services/website-development', priority: '0.8', changefreq: 'monthly' },
+    { path: '/services/saas-development', priority: '0.8', changefreq: 'monthly' },
+    { path: '/services/ugc-ad-creatives', priority: '0.8', changefreq: 'monthly' },
+    { path: '/services/meta-ads-management', priority: '0.8', changefreq: 'monthly' },
+    { path: '/services/seo-website-optimization', priority: '0.8', changefreq: 'monthly' },
     { path: '/category', priority: '0.9', changefreq: 'weekly' },
     { path: '/guides', priority: '0.9', changefreq: 'weekly' },
     // Keep the current compound-interest guide discoverable without Supabase data.
