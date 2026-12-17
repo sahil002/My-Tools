@@ -10,10 +10,14 @@ export function ContactView() {
   const reasonInputId = useId();
   const messageInputId = useId();
 
+  const inquiryParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const requestedService = inquiryParams.get('service') || '';
+  const inquiryIntent = inquiryParams.get('intent') || 'Ask a question';
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [reason, setReason] = useState('Suggest a New Tool');
-  const [message, setMessage] = useState('');
+  const [reason, setReason] = useState(requestedService ? 'Service Inquiry' : 'Suggest a New Tool');
+  const [message, setMessage] = useState(requestedService ? `Service: ${requestedService}\nRequest: ${inquiryIntent}\n\nPlease share your requirements, questions or project details here.` : '');
 
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'unconfigured' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -80,8 +84,8 @@ export function ContactView() {
   return (
     <div className="max-w-3xl mx-auto space-y-7">
       <SEOHelmet
-        title="Contact Us – Online Tools"
-        description="Have feedback, found a calculation issue, or want to suggest a useful tool? Send us a message."
+        title={requestedService ? `Project Enquiry: ${requestedService} | PRBSolver` : "Contact Us – Online Tools"}
+        description={requestedService ? `Ask a question or request a quote for PRBSolver ${requestedService}.` : "Have feedback, found a calculation issue, or want to suggest a useful tool? Send us a message."}
         canonicalPath="/contact"
       />
 
@@ -89,7 +93,7 @@ export function ContactView() {
       <Breadcrumbs items={[{ label: 'Contact', path: '/contact' }]} />
 
       {/* 2. Header */}
-      <header className="relative overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white px-6 py-7 sm:px-8 sm:py-8 shadow-sm"><div className="absolute left-0 top-0 h-full w-1.5 bg-[#7C3AED]" /><div className="flex flex-wrap items-center gap-2 mb-3"><span className="inline-flex items-center rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-heading font-semibold text-[#7C3AED]">Company &amp; Legal</span><span className="text-xs text-[#6D6582]">Online Tools</span></div>
+      <header className="relative overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white px-6 py-7 sm:px-8 sm:py-8 shadow-sm"><div className="absolute left-0 top-0 h-full w-1.5 bg-[#7C3AED]" /><div className="flex flex-wrap items-center gap-2 mb-3"><span className="inline-flex items-center rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-heading font-semibold text-[#7C3AED]">{requestedService ? "PRBSolver Digital Agency" : "Company &amp; Legal"}</span><span className="text-xs text-[#6D6582]">{requestedService ? "Service enquiry" : "Online Tools"}</span></div>
         <h1 className="text-xl sm:text-2xl font-heading font-bold text-[#1E1035] tracking-tight">
           Contact Us
         </h1>
@@ -106,7 +110,7 @@ export function ContactView() {
           </div>
           <h2 className="text-lg sm:text-xl font-heading font-bold text-[#1E1035] flex items-center gap-3 before:h-6 before:w-1 before:rounded-full before:bg-[#7C3AED]">Message Sent</h2>
           <p className="text-xs sm:text-sm font-sans text-[#6D6582] max-w-md mx-auto">
-            Thank you for reaching out. We review submitted feedback and tool suggestions regularly.
+            {requestedService ? "Thank you for your project enquiry. We will review the details and follow up using the email address you provided." : "Thank you for reaching out. {requestedService ? "Your service enquiry will be reviewed by the PRBSolver team." : "We review submitted feedback and tool suggestions regularly."}"}
           </p>
           <button
             type="button"
@@ -239,7 +243,7 @@ export function ContactView() {
                 onChange={(e) => setReason(e.target.value)}
                 className="w-full bg-[#FFFFFF] border border-[#EDE9FE] rounded-xl px-3 py-2 text-sm text-[#1E1035] font-sans font-medium focus:outline-hidden focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 transition-all cursor-pointer"
               >
-                <option value="Suggest a New Tool">Suggest a New Tool</option>
+                <option value="Suggest a New Tool">Suggest a New Tool</option>\n                <option value="Service Inquiry">Service Inquiry</option>
                 <option value="Report a Calculation or Formula Error">Report a Calculation or Formula Error</option>
                 <option value="General Feedback">General Feedback</option>
                 <option value="Other">Other</option>
@@ -261,7 +265,7 @@ export function ContactView() {
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Describe your feedback, formula issue, or tool suggestion in detail..."
+                placeholder={requestedService ? "Tell us what you want to build, improve or ask about. Include useful requirements and your preferred timeline." : "Describe your feedback, formula issue, or tool suggestion in detail..."}
                 className="w-full bg-[#FFFFFF] border border-[#EDE9FE] rounded-xl p-3 text-sm text-[#1E1035] placeholder-[#9D95B3] focus:outline-hidden focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 resize-y leading-relaxed transition-all font-sans"
               />
             </div>
