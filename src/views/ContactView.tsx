@@ -110,7 +110,7 @@ export function ContactView() {
           </div>
           <h2 className="text-lg sm:text-xl font-heading font-bold text-[#1E1035] flex items-center gap-3 before:h-6 before:w-1 before:rounded-full before:bg-[#7C3AED]">Message Sent</h2>
           <p className="text-xs sm:text-sm font-sans text-[#6D6582] max-w-md mx-auto">
-            {requestedService ? "Thank you for your project enquiry. We will review the details and follow up using the email address you provided." : "Thank you for reaching out. {requestedService ? "Your service enquiry will be reviewed by the PRBSolver team." : "We review submitted feedback and tool suggestions regularly."}"}
+            {requestedService ? "Thank you for your project enquiry. We will review the details and follow up using the email address you provided." : "Thank you for reaching out. We review submitted feedback and tool suggestions regularly."}
           </p>
           <button
             type="button"
