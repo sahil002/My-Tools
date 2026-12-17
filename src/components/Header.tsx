@@ -127,7 +127,7 @@ export function Header() {
               href="/tools"
               onClick={closeAll}
               className={`py-1 transition-colors relative ${
-                currentPath === '/website-seo-auditor'
+                currentPath === '/tools'
                   ? 'text-[#7C3AED] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#7C3AED] after:rounded-full'
                   : 'text-[#1E1035] hover:text-[#7C3AED]'
               }`}
@@ -310,8 +310,6 @@ export function Header() {
             </div>
 
             {/* Guides Menu Link */}
-            <Link href="/services" onClick={closeAll} className="block px-3 py-2.5 rounded-xl text-sm font-bold text-[#1E1035] hover:bg-[#F5F3FF]">Digital Services</Link>
-
             <Link
               href="/guides"
               onClick={closeAll}
@@ -439,7 +437,7 @@ export function Header() {
               href="/website-seo-auditor"
               onClick={closeAll}
               className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold transition-colors ${
-                currentPath === '/website-seo-auditor' ? 'bg-[#F5F3FF] text-[#7C3AED] border border-[#DDD6FE]' : 'text-[#1E1035] hover:bg-[#F5F3FF]'
+                currentPath.startsWith('/services') ? 'bg-[#F5F3FF] text-[#7C3AED] border border-[#DDD6FE]' : 'text-[#1E1035] hover:bg-[#F5F3FF]'
               }`}
             >
               <span className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-[#7C3AED]" /> Services</span>
@@ -497,6 +495,8 @@ export function Header() {
               </span>
               <ArrowRight className="w-4 h-4" />
             </Link>
+
+            <Link href="/services" onClick={closeAll} className="block px-3 py-2.5 rounded-xl text-sm font-bold text-[#1E1035] hover:bg-[#F5F3FF]">Digital Services</Link>
 
             <Link
               href="/guides"
