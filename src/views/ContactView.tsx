@@ -95,10 +95,10 @@ export function ContactView() {
       {/* 2. Header */}
       <header className="relative overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white px-6 py-7 sm:px-8 sm:py-8 shadow-sm"><div className="absolute left-0 top-0 h-full w-1.5 bg-[#7C3AED]" /><div className="flex flex-wrap items-center gap-2 mb-3"><span className="inline-flex items-center rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-heading font-semibold text-[#7C3AED]">{requestedService ? "PRBSolver Digital Agency" : "Company &amp; Legal"}</span><span className="text-xs text-[#6D6582]">{requestedService ? "Service enquiry" : "Online Tools"}</span></div>
         <h1 className="text-xl sm:text-2xl font-heading font-bold text-[#1E1035] tracking-tight">
-          Contact Us
+{requestedService ? `Discuss ${requestedService}` : "Contact Us"}
         </h1>
         <p className="mt-1.5 text-xs sm:text-sm font-sans text-[#6D6582] leading-relaxed">
-          Have feedback, found a calculation issue, or want to suggest a useful tool? Send us a message.
+{requestedService ? `Ask a question or share your requirements for ${requestedService}. We will review your project brief and discuss the next step.` : "Have feedback, found a calculation issue, or want to suggest a useful tool? Send us a message."}
         </p>
       </header>
 
