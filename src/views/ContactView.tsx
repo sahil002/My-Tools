@@ -243,7 +243,8 @@ export function ContactView() {
                 onChange={(e) => setReason(e.target.value)}
                 className="w-full bg-[#FFFFFF] border border-[#EDE9FE] rounded-xl px-3 py-2 text-sm text-[#1E1035] font-sans font-medium focus:outline-hidden focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 transition-all cursor-pointer"
               >
-                <option value="Suggest a New Tool">Suggest a New Tool</option>\n                <option value="Service Inquiry">Service Inquiry</option>
+                <option value="Suggest a New Tool">Suggest a New Tool</option>
+                <option value="Service Inquiry">Service Inquiry</option>
                 <option value="Report a Calculation or Formula Error">Report a Calculation or Formula Error</option>
                 <option value="General Feedback">General Feedback</option>
                 <option value="Other">Other</option>
@@ -290,7 +291,7 @@ export function ContactView() {
                 <span>{status === 'submitting' ? 'Sending...' : requestedService ? 'Send project enquiry' : 'Send Message'}</span>
               </button>
               <span className="text-[11px] text-[#6D6582] font-sans">
-                We review submitted feedback and tool suggestions regularly.
+                {requestedService ? 'Your project enquiry will be sent for review.' : 'We review submitted feedback and tool suggestions regularly.'}
               </span>
             </div>
           </form>
