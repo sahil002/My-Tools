@@ -93,7 +93,7 @@ export function ContactView() {
       <Breadcrumbs items={[{ label: 'Contact', path: '/contact' }]} />
 
       {/* 2. Header */}
-      <header className="relative overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white px-6 py-7 sm:px-8 sm:py-8 shadow-sm"><div className="absolute left-0 top-0 h-full w-1.5 bg-[#7C3AED]" /><div className="flex flex-wrap items-center gap-2 mb-3"><span className="inline-flex items-center rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-heading font-semibold text-[#7C3AED]">{requestedService ? "PRBSolver Digital Agency" : "Company &amp; Legal"}</span><span className="text-xs text-[#6D6582]">{requestedService ? "Service enquiry" : "Online Tools"}</span></div>
+      <header className="relative overflow-hidden rounded-2xl border border-[#DDD6FE] bg-white px-6 py-7 sm:px-8 sm:py-8 shadow-sm"><div className="absolute left-0 top-0 h-full w-1.5 bg-[#7C3AED]" /><div className="flex flex-wrap items-center gap-2 mb-3"><span className="inline-flex items-center rounded-full bg-[#F5F3FF] px-3 py-1 text-xs font-heading font-semibold text-[#7C3AED]">{requestedService ? "PRBSolver Digital Agency" : "Company & Legal"}</span><span className="text-xs text-[#6D6582]">{requestedService ? "Service enquiry" : "Online Tools"}</span></div>
         <h1 className="text-xl sm:text-2xl font-heading font-bold text-[#1E1035] tracking-tight">
 {requestedService ? `Discuss ${requestedService}` : "Contact Us"}
         </h1>
@@ -149,7 +149,7 @@ export function ContactView() {
               </p>
             ) : (
               <p>
-                We review submitted feedback and tool suggestions regularly. If you are an administrator, set{' '}
+                {requestedService ? "Your project brief has not been sent yet. Configure the contact submission endpoint or email address to receive enquiries." : "We review submitted feedback and tool suggestions regularly. If you are an administrator, set"}{' '}
                 <code className="bg-[#FFFFFF] px-1.5 py-0.5 rounded border border-[#EDE9FE] text-[#1E1035] font-mono">VITE_CONTACT_FORM_ENDPOINT</code>{' '}
                 to connect an automated submission provider.
               </p>
@@ -287,7 +287,7 @@ export function ContactView() {
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#7C3AED] text-[#FFFFFF] rounded-xl text-xs font-heading font-semibold hover:bg-[#6D28D9] transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{status === 'submitting' ? 'Sending...' : 'Send Message'}</span>
+                <span>{status === 'submitting' ? 'Sending...' : requestedService ? 'Send project enquiry' : 'Send Message'}</span>
               </button>
               <span className="text-[11px] text-[#6D6582] font-sans">
                 We review submitted feedback and tool suggestions regularly.
