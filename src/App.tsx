@@ -14,6 +14,7 @@ import { GuidesDirectoryView } from './views/GuidesDirectoryView';
 import { GuideArticleView } from './views/GuideArticleView';
 import { AboutView } from './views/AboutView';
 import { ContactView } from './views/ContactView';
+import { ServiceConversationView } from './views/ServiceConversationView';
 import { PrivacyView } from './views/PrivacyView';
 import { TermsView } from './views/TermsView';
 import { CookiePolicyView } from './views/CookiePolicyView';
@@ -137,6 +138,8 @@ function AppContent() {
 
 
     const firstSegment = segments[0];
+
+    if (firstSegment === 'service-chat' && segments.length === 1) return <ServiceConversationView />;
 
     // Public services hub and dedicated service detail pages.
     if (firstSegment === 'services' && segments.length === 1) return <ServicesView />;
