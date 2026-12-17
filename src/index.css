@@ -881,3 +881,29 @@
   .prb-hero-core,.prb-hero-chip { animation:none !important; }
   .prb-public-main > :first-child { animation:none !important; }
 }
+
+/* Shared depth treatment for cards across directories, guides, service pages and content panels. */
+.prb-public-main :is(div,article,a,button)[class*="rounded-2xl"][class*="border"],
+.prb-public-main :is(div,article,a,button)[class*="rounded-xl"][class*="border"] {
+  transform-style:preserve-3d;
+  transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s ease,border-color .3s ease;
+}
+@media (hover:hover) and (pointer:fine) {
+  .prb-public-main :is(div,article)[class*="rounded-2xl"][class*="border"]:hover,
+  .prb-public-main :is(div,article)[class*="rounded-xl"][class*="border"]:hover {
+    transform:perspective(1100px) translateY(-3px) rotateX(.65deg);
+    box-shadow:0 16px 36px rgba(49,25,87,.085);
+    border-color:rgba(167,139,250,.58);
+  }
+}
+.prb-public-main img:not([class*="rounded-full"]) {
+  transition:transform .45s cubic-bezier(.2,.7,.2,1),filter .45s ease;
+}
+@media (hover:hover) and (pointer:fine) {
+  .prb-public-main a:hover img[class*="rounded"],
+  .prb-public-main [class*="group"]:hover img[class*="rounded"] {
+    transform:scale(1.025);
+  }
+}
+.prb-public-main h1 { text-wrap:balance; }
+.prb-public-main h2, .prb-public-main h3 { text-wrap:balance; }
