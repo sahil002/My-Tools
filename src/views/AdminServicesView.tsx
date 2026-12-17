@@ -48,6 +48,7 @@ export function AdminServicesView() {
     finally { setBusy(false); setLoading(false); }
   },[]);
   useEffect(()=>{ let alive=true; getActiveAdminSession().then(s=>{ if(!alive)return; if(!s) navigate(getAdminLoginRoute()+'?redirect=/admin/services'); else refresh(); }); return ()=>{alive=false}; },[navigate,refresh]);
+  useEffect(()=>{const timer=window.setInterval(async()=>{refresh();if(activeInquiry){try{const data=await api('get-messages',{inquiry_id:activeInquiry.id});setMessages(data.messages||[]);}catch{/* transient refresh errors are non-blocking */}}},15000);return()=>window.clearInterval(timer);},[refresh,activeInquiry]);
   const show = (m:string)=>{setNotice(m); window.setTimeout(()=>setNotice(''),4000);};
   const filteredServices = useMemo(()=>services.filter(s=>(s.title+' '+s.slug).toLowerCase().includes(search.toLowerCase())),[services,search]);
   const filteredProjects = useMemo(()=>projects.filter(p=>(p.title+' '+(services.find(s=>s.id===p.service_id)?.title||'')).toLowerCase().includes(search.toLowerCase())),[projects,services,search]);
