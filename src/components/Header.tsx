@@ -77,7 +77,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#EDE9FE] shadow-[0_2px_10px_rgba(124,58,237,0.03)] transition-all duration-200">
+    <header className="prb-site-header sticky top-0 z-40 bg-[#FFFFFF] border-b border-[#EDE9FE] shadow-[0_2px_10px_rgba(124,58,237,0.03)] transition-all duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14">
           {/* 1. LEFT: Brand Logo */}
@@ -124,16 +124,18 @@ export function Header() {
             </Link>
 
             <Link
-              href="/website-seo-auditor"
+              href="/tools"
               onClick={closeAll}
               className={`py-1 transition-colors relative ${
-                currentPath === '/website-seo-auditor'
+                currentPath === '/tools'
                   ? 'text-[#7C3AED] font-bold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#7C3AED] after:rounded-full'
                   : 'text-[#1E1035] hover:text-[#7C3AED]'
               }`}
             >
               Products
             </Link>
+
+            <Link href="/services" onClick={closeAll} className="py-1 transition-colors relative text-[#1E1035] hover:text-[#7C3AED]">Services</Link>
 
             {/* Categories with Mega Menu Dropdown */}
             <div className="relative" ref={megaMenuRef}>
@@ -432,13 +434,13 @@ export function Header() {
 
             {/* Explore Tools Button */}
             <Link
-              href="/website-seo-auditor"
+              href="/services"
               onClick={closeAll}
               className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold transition-colors ${
-                currentPath === '/website-seo-auditor' ? 'bg-[#F5F3FF] text-[#7C3AED] border border-[#DDD6FE]' : 'text-[#1E1035] hover:bg-[#F5F3FF]'
+                currentPath.startsWith('/services') ? 'bg-[#F5F3FF] text-[#7C3AED] border border-[#DDD6FE]' : 'text-[#1E1035] hover:bg-[#F5F3FF]'
               }`}
             >
-              <span className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-[#7C3AED]" /> Products</span>
+              <span className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-[#7C3AED]" /> Services</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -493,6 +495,8 @@ export function Header() {
               </span>
               <ArrowRight className="w-4 h-4" />
             </Link>
+
+            <Link href="/services" onClick={closeAll} className="block px-3 py-2.5 rounded-xl text-sm font-bold text-[#1E1035] hover:bg-[#F5F3FF]">Digital Services</Link>
 
             <Link
               href="/guides"

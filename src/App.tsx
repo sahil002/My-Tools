@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
 import { SeoAuditorLandingView } from './views/SeoAuditorLandingView';
+import { ServicesView, ServiceDetailView } from './views/ServicesView';
 import { ToolsDirectoryView } from './views/ToolsDirectoryView';
 import { CategoriesDirectoryView } from './views/CategoriesDirectoryView';
 import { CategoryView } from './views/CategoryView';
@@ -13,6 +14,7 @@ import { GuidesDirectoryView } from './views/GuidesDirectoryView';
 import { GuideArticleView } from './views/GuideArticleView';
 import { AboutView } from './views/AboutView';
 import { ContactView } from './views/ContactView';
+import { ServiceConversationView } from './views/ServiceConversationView';
 import { PrivacyView } from './views/PrivacyView';
 import { TermsView } from './views/TermsView';
 import { CookiePolicyView } from './views/CookiePolicyView';
@@ -20,6 +22,7 @@ import { SitemapView } from './views/SitemapView';
 import { AdminLoginView } from './views/AdminLoginView';
 import { AdminDashboardView } from './views/AdminDashboardView';
 import { AdminToolsView } from './views/AdminToolsView';
+import { AdminServicesView } from './views/AdminServicesView';
 import { AdminCategoriesView } from './views/AdminCategoriesView';
 import { AdminAnalyticsView } from './views/AdminAnalyticsView';
 import { AdminCommentsView } from './views/AdminCommentsView';
@@ -71,6 +74,9 @@ function AppContent() {
       }
 
       const adminContent = (() => {
+        if (segments[1] === 'services') {
+          return <AdminServicesView />;
+        }
         if (segments[1] === 'tools') {
           return <AdminToolsView />;
         }
@@ -132,6 +138,12 @@ function AppContent() {
 
 
     const firstSegment = segments[0];
+
+    if (firstSegment === 'service-chat' && segments.length === 1) return <ServiceConversationView />;
+
+    // Public services hub and dedicated service detail pages.
+    if (firstSegment === 'services' && segments.length === 1) return <ServicesView />;
+    if (firstSegment === 'services' && segments.length === 2) return <ServiceDetailView slug={segments[1]} />;
 
     // Public product landing page; the interactive audit workspace stays on its private app route.
     if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
@@ -280,11 +292,11 @@ function AppContent() {
     <div className="min-h-screen flex flex-col bg-[#FAF9FE] text-[#1E1035] antialiased">
       <Header />
       {isHomeView ? (
-        <main id="main-content" className="flex-1 w-full">
+        <main id="main-content" key={cleanPath} className="prb-public-main flex-1 w-full">
           {renderView()}
         </main>
       ) : (
-        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <main id="main-content" key={cleanPath} className="prb-public-main flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
           {renderView()}
         </main>
       )}

@@ -63,6 +63,10 @@ function adminApiPlugin(): Plugin {
             const handler = (await import('./api/admin/data')).default;
             return await handler(req as any, res as any);
           }
+          if (url === '/api/services') {
+            const handler = (await import('./api/services')).default;
+            return await handler(req as any, res as any);
+          }
         } catch (err) {
           console.error('[admin-api-middleware] Error executing handler:', err);
           res.statusCode = 500;

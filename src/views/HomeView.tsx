@@ -41,6 +41,14 @@ import {
 
 export function HomeView() {
   const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
+  const [featuredServices, setFeaturedServices] = useState<Array<{slug:string;title:string;short_description:string}>>([]);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/services?action=list').then(r => r.json()).then(data => {
+      if (active && data?.success) setFeaturedServices((data.items || []).filter((item:any) => item.is_featured));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -170,8 +178,8 @@ export function HomeView() {
   return (
     <div className="w-full">
       <SEOHelmet
-        title="Free Online Tools & Calculators"
-        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."
+        title="Free Online Tools, Calculators & Digital Services"
+        description="Explore free online tools and calculators, plus PRBSolver digital services for website development, SaaS products, advertising creatives and SEO."
         canonicalPath="/"
         breadcrumbs={[{ label: 'Home', path: '/' }]}
         schema={homeSchemas}
@@ -395,7 +403,7 @@ export function HomeView() {
                 ))}
               </div>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link href="/website-seo-auditor" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]">
+                <Link href="/website-seo-auditor" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#4C1D95] transition-colors hover:bg-[#F5F3FF]">
                   Explore the product <ArrowUpRight className="h-4 w-4" />
                 </Link>
                 <span className="text-xs text-[#8B849F]">No account required for the beta</span>
@@ -435,7 +443,30 @@ export function HomeView() {
           </div>
         </section>
 
-        {/* 5. TOOL CATEGORIES SECTION */}
+        {/* 5. DIGITAL AGENCY SERVICES FEATURE */}
+        <section id="digital-services-section" aria-labelledby="digital-services-heading" className="relative overflow-hidden rounded-[28px] border border-[#C4B5FD] bg-[#251342] text-white shadow-[0_16px_44px_rgba(37,19,66,0.12)]">
+          <div className="grid lg:grid-cols-[1.05fr_.95fr]">
+            <div className="p-6 sm:p-9 lg:p-11">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#6D28D9]"><Sparkles className="h-3.5 w-3.5" /> Digital Agency · PRBSolver Services</span>
+              <h2 id="digital-services-heading" className="mt-5 max-w-xl text-2xl font-extrabold leading-tight tracking-tight text-[#1E1035] sm:text-3xl">Our Digital Agency Services: We build more than tools.</h2>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-[#6D6582]">PRBSolver is also your digital services partner. We design and develop websites and SaaS products, create UGC ad creatives, support Meta campaigns and improve technical SEO—all alongside the digital products we build.</p>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {featuredServices.map((item) => <Link key={item.slug} href={'/services/'+item.slug} className="flex items-start gap-2 text-xs leading-5 text-[#514963] hover:text-[#7C3AED]"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7C3AED]" /><span>{item.title}</span></Link>)}
+              </div>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link href="/services" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]">Explore our services <ArrowUpRight className="h-4 w-4" /></Link>
+                <Link href="/contact" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#8B70B8] px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-white hover:bg-[#39245A]">Discuss a project</Link>
+              </div>
+            </div>
+            <div className="flex items-center border-t border-[#513A70] bg-[#2E1A4A] p-5 sm:p-8 lg:border-l lg:border-t-0">
+              <div className="grid w-full grid-cols-2 gap-3">
+                {[{icon:Wrench,title:'Websites',desc:'Business sites & landing pages'},{icon:Layers,title:'SaaS products',desc:'Apps, dashboards & workflows'},{icon:Sparkles,title:'Ad creatives',desc:'UGC concepts & short-form ads'},{icon:TrendingUp,title:'Growth & SEO',desc:'Campaigns & technical improvements'}].map((item) => <div key={item.title} className="rounded-2xl border border-[#60477F] bg-[#39245A] p-4"><item.icon className="h-5 w-5 text-[#7C3AED]" /><h3 className="mt-3 text-sm font-bold text-white">{item.title}</h3><p className="mt-1 text-xs leading-5 text-[#D5C8E6]">{item.desc}</p></div>)}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. TOOL CATEGORIES SECTION */}
         <section
           id="categories-section"
           aria-labelledby="categories-heading"
