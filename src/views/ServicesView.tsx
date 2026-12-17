@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Code2, Gauge, Layers3, Megaphone, MonitorSmartphone, MousePointer2, Play, Search, ShieldCheck, Sparkles, Video, Workflow, Zap } from 'lucide-react';
 import { Link } from '../context/RouterContext';
 import { SEOHelmet } from '../components/SEOHelmet';
@@ -24,6 +25,22 @@ const showcase = [
 ];
 
 export function ServicesView() {
+  const [managedServices, setManagedServices] = useState<any[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/services?action=list').then(r => r.json()).then(data => {
+      if (!active || !data?.success || !Array.isArray(data.items)) return;
+      setManagedServices(data.items.map((item: any) => {
+        const existing = services.find(s => s.slug === item.slug);
+        return { ...existing, ...item, image: item.image_url || existing?.image || '/images/services/website-development.svg',
+          short: item.short_description || existing?.short || '', detail: item.description || existing?.detail || '',
+          icon: existing?.icon || Layers3, tags: Array.isArray(item.tags) ? item.tags : [],
+          deliverables: Array.isArray(item.deliverables) ? item.deliverables : [] };
+      }));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const serviceList = managedServices || services;
   return (
     <div className="w-full overflow-hidden bg-white">
       <SEOHelmet title="Digital Agency Services | Website, SaaS, Ads & SEO | PRBSolver" description="PRBSolver is a digital agency for website development, SaaS and web app development, UGC ad creatives, Meta Ads management, and technical SEO." canonicalPath="/services" schema={[{ '@type': 'CollectionPage', name: 'PRBSolver Digital Agency Services', description: 'Website development, SaaS development, creative advertising and SEO services.' }]} />
@@ -67,7 +84,7 @@ export function ServicesView() {
       <section id="our-services" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
         <div className="mb-12 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div className="max-w-2xl"><p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#7C3AED]">What we do</p><h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[#1E1035] sm:text-5xl">The right expertise.<br /><span className="text-[#8B70B8]">All working together.</span></h2></div><p className="max-w-md text-sm leading-7 text-[#6D6582]">Bring us a specific challenge or a bigger ambition. We connect the right mix of digital capabilities around your goals.</p></div>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {services.map((service) => { const Icon = service.icon; return <article key={service.slug} className="group relative flex min-h-[300px] flex-col overflow-hidden rounded-[24px] border border-[#EDE9FE] bg-white p-7 transition duration-300 hover:-translate-y-1.5 hover:border-[#C4B5FD] hover:shadow-[0_24px_55px_rgba(55,35,90,.10)]"><div className="absolute right-5 top-4 text-5xl font-black tracking-tighter text-[#F4F0FB] transition group-hover:text-[#EDE5FC]">{service.number}</div><Link href={`/services/${service.slug}`} className="relative -mx-7 -mt-7 mb-2 block h-44 overflow-hidden"><img src={service.image} alt={`${service.title} visual preview`} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /><span className="absolute bottom-3 left-4 rounded-full border border-white/80 bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]">Explore service</span></Link><span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED] shadow-[inset_0_0_0_1px_#E4DAFC] transition group-hover:-rotate-6 group-hover:scale-105"><Icon className="h-5 w-5" /></span><h3 className="relative mt-6 text-xl font-extrabold text-[#1E1035]"><Link href={`/services/${service.slug}`} className="hover:text-[#7C3AED]">{service.title}</Link></h3><p className="mt-3 text-sm leading-7 text-[#6D6582]">{service.short}</p><div className="mt-5 flex flex-wrap gap-2">{service.tags.map((tag) => <span key={tag} className="rounded-full bg-[#F8F6FC] px-2.5 py-1 text-[10px] font-semibold text-[#756A86]">{tag}</span>)}</div><Link href={`/services/${service.slug}`} className="mt-auto inline-flex items-center gap-2 pt-7 text-sm font-extrabold text-[#7C3AED]">Explore service <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link></article>; })}
+          {serviceList.map((service) => { const Icon = service.icon; return <article key={service.slug} className="group relative flex min-h-[300px] flex-col overflow-hidden rounded-[24px] border border-[#EDE9FE] bg-white p-7 transition duration-300 hover:-translate-y-1.5 hover:border-[#C4B5FD] hover:shadow-[0_24px_55px_rgba(55,35,90,.10)]"><div className="absolute right-5 top-4 text-5xl font-black tracking-tighter text-[#F4F0FB] transition group-hover:text-[#EDE5FC]">{service.number}</div><Link href={`/services/${service.slug}`} className="relative -mx-7 -mt-7 mb-2 block h-44 overflow-hidden"><img src={service.image} alt={`${service.title} visual preview`} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" /><span className="absolute bottom-3 left-4 rounded-full border border-white/80 bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]">Explore service</span></Link><span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED] shadow-[inset_0_0_0_1px_#E4DAFC] transition group-hover:-rotate-6 group-hover:scale-105"><Icon className="h-5 w-5" /></span><h3 className="relative mt-6 text-xl font-extrabold text-[#1E1035]"><Link href={`/services/${service.slug}`} className="hover:text-[#7C3AED]">{service.title}</Link></h3><p className="mt-3 text-sm leading-7 text-[#6D6582]">{service.short}</p><div className="mt-5 flex flex-wrap gap-2">{service.tags.map((tag) => <span key={tag} className="rounded-full bg-[#F8F6FC] px-2.5 py-1 text-[10px] font-semibold text-[#756A86]">{tag}</span>)}</div><Link href={`/services/${service.slug}`} className="mt-auto inline-flex items-center gap-2 pt-7 text-sm font-extrabold text-[#7C3AED]">Explore service <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link></article>; })}
         </div>
       </section>
 
