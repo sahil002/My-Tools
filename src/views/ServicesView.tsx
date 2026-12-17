@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, CheckCircle2, Code2, Megaphone, MonitorSmartp
 import { Link, useRouter } from '../context/RouterContext';
 import { SEOHelmet } from '../components/SEOHelmet';
 import { Breadcrumbs } from '../components/Breadcrumbs';
+import { submitToolRequest } from '../services/toolRequestsService';
 
 type Service = {
   slug: string; title: string; short: string; description: string; icon: React.ElementType;
@@ -22,28 +23,33 @@ const process = [
   { n: '03', title: 'Build & review', text: 'We work in milestones and share progress for your feedback.' },
   { n: '04', title: 'Launch & handover', text: 'We complete agreed checks, launch and provide the handover.' },
 ];
-const contactEndpoint = import.meta.env.VITE_CONTACT_FORM_ENDPOINT;
-const contactEmail = import.meta.env.VITE_CONTACT_EMAIL;
 
 function ServiceInquiry({ selectedService }: { selectedService: string }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [details, setDetails] = useState('');
   const [service, setService] = useState(selectedService || 'Not sure yet');
-  const [state, setState] = useState<'idle'|'sending'|'success'|'unconfigured'|'error'>('idle');
+  const [state, setState] = useState<'idle'|'sending'|'success'|'error'>('idle');
   const [error, setError] = useState('');
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setError('');
     if (!name.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim()) || details.trim().length < 20) {
       setError('Please enter your name, a valid email and at least 20 characters about your project.'); return;
     }
-    if (!contactEndpoint?.trim()) { setState('unconfigured'); return; }
     setState('sending');
     try {
-      const response = await fetch(contactEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), email: email.trim(), reason: 'Service Inquiry', service, message: details.trim(), source: 'services-page' }) });
-      if (!response.ok) throw new Error('Your inquiry could not be sent. Please try again later.');
+      // Reuse PRBSolver's existing request pipeline so inquiries are saved locally
+      // immediately and synchronized to the existing admin Requests inbox.
+      submitToolRequest({
+        toolName: `[Service Inquiry] ${service}`,
+        category: 'Digital Services',
+        description: details.trim(),
+        useCase: 'Agency project inquiry submitted from the Services pages.',
+        requesterName: name.trim(),
+        requesterEmail: email.trim(),
+      });
       setState('success');
-    } catch (e) { setState('error'); setError(e instanceof Error ? e.message : 'Unable to send your inquiry.'); }
+    } catch (e) { setState('error'); setError(e instanceof Error ? e.message : 'Unable to save your inquiry.'); }
   };
   return <section id="service-inquiry" className="rounded-3xl border border-[#DDD6FE] bg-white p-6 sm:p-9 shadow-[0_8px_28px_rgba(30,16,53,0.04)]">
     <div className="max-w-2xl mb-6"><span className="text-xs font-bold uppercase tracking-[0.16em] text-[#7C3AED]">Start a project</span><h2 className="mt-2 text-2xl sm:text-3xl font-heading font-extrabold tracking-tight text-[#1E1035]">Tell us what you’re planning.</h2><p className="mt-2 text-sm leading-6 text-[#6D6582]">Share a little about your goals. We’ll use the details to understand the scope before discussing timelines or pricing.</p></div>
@@ -54,7 +60,6 @@ function ServiceInquiry({ selectedService }: { selectedService: string }) {
       <label className="sm:col-span-2 text-xs font-semibold text-[#1E1035]">Service you’re interested in<select value={service} onChange={e=>setService(e.target.value)} className="mt-1.5 w-full rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#7C3AED]">{services.map(s=><option key={s.slug} value={s.title}>{s.title}</option>)}<option value="Not sure yet">Not sure yet</option></select></label>
       <label className="sm:col-span-2 text-xs font-semibold text-[#1E1035]">Project details<textarea required rows={5} value={details} onChange={e=>setDetails(e.target.value)} className="mt-1.5 w-full resize-y rounded-xl border border-[#EDE9FE] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/10" placeholder="What are you trying to build or achieve? Include any useful requirements, links or target dates."/></label>
       {error && <p role="alert" className="sm:col-span-2 flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700"><AlertCircle className="h-4 w-4 shrink-0"/>{error}</p>}
-      {state === 'unconfigured' && <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><p className="font-bold">Online inquiry delivery is not configured yet.</p><p className="mt-1">Your message has not been sent. {contactEmail ? <>Please <a className="font-bold underline" href={`mailto:${contactEmail}?subject=${encodeURIComponent('Project inquiry: '+service)}&body=${encodeURIComponent(details)}`}>email your project details</a> directly.</> : 'Please contact us through the Contact page once a submission address is available.'}</p></div>}
       <div className="sm:col-span-2 flex flex-wrap items-center gap-3"><button disabled={state==='sending'} className="inline-flex items-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#6D28D9] disabled:opacity-60"><Send className="h-4 w-4"/>{state==='sending'?'Sending inquiry':'Send project inquiry'}</button><span className="text-[11px] text-[#8B849F]">No commitment. Scope and pricing are discussed after review.</span></div>
     </form>}
   </section>;
