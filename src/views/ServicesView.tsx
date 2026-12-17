@@ -258,8 +258,43 @@ const serviceDetails: Record<string, {
 };
 
 export function ServiceDetailView({ slug }: { slug: string }) {
-  const service = services.find((item) => item.slug === slug);
-  const detail = serviceDetails[slug];
+  const [managedService, setManagedService] = useState<any>(null);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/services?action=list').then(r => r.json()).then(data => {
+      if (!active || !data?.success) return;
+      setManagedService((data.items || []).find((item: any) => item.slug === slug) || null);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [slug]);
+  const baseService: any = services.find((item) => item.slug === slug);
+  const service: any = managedService ? {
+    ...(baseService || {}), ...managedService,
+    image: managedService.image_url || baseService?.image || '/images/services/website-development.svg',
+    short: managedService.short_description || baseService?.short || '',
+    icon: baseService?.icon || Layers3,
+    tags: Array.isArray(managedService.tags) ? managedService.tags : [],
+    deliverables: Array.isArray(managedService.deliverables) ? managedService.deliverables : [],
+  } : baseService;
+  const baseDetail: any = serviceDetails[slug];
+  const detail: any = baseDetail ? (managedService ? {
+    ...baseDetail,
+    intro: managedService.description || baseDetail.intro,
+    outcomes: Array.isArray(managedService.deliverables) && managedService.deliverables.length ? managedService.deliverables : baseDetail.outcomes,
+    projects: Array.isArray(managedService.projects) && managedService.projects.length ? managedService.projects.map((p: any) => ({
+      title: p.title, type: p.project_type, description: p.description, image: p.image_url || managedService.image_url || '/images/services/website-development.svg'
+    })) : baseDetail.projects,
+  } : baseDetail) : (managedService ? {
+    eyebrow: 'PRBSolver service',
+    headline: managedService.short_description || managedService.title,
+    intro: managedService.description || managedService.short_description,
+    problem: managedService.description || managedService.short_description,
+    bestFor: managedService.tags || [],
+    outcomes: managedService.deliverables || [],
+    timeline: [],
+    projects: (managedService.projects || []).map((p: any) => ({ title:p.title, type:p.project_type, description:p.description, image:p.image_url || managedService.image_url || '/images/services/website-development.svg' })),
+    faqs: [],
+  } : undefined);
   if (!service || !detail) return <div className="mx-auto max-w-3xl py-20 text-center"><h1 className="text-3xl font-bold text-[#1E1035]">Service not found</h1><p className="mt-3 text-[#6D6582]">The service page may have moved or is not available.</p><Link href="/services" className="mt-6 inline-flex text-sm font-bold text-[#7C3AED]">View all services <ArrowRight className="ml-2 h-4 w-4" /></Link></div>;
   const Icon = service.icon;
   const serviceSchema = { '@type': 'Service', name: service.title, description: detail.intro, provider: { '@type': 'Organization', name: 'PRBSolver', url: 'https://www.prbsolver.com' } };
