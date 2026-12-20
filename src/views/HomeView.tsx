@@ -248,7 +248,7 @@ export function HomeView() {
             </h1>
             <p
               key={`hero-description-${heroMessageIndex}`}
-              className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed animate-in fade-in duration-500"
+              className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-2 duration-700 ease-out"
             >
               {HOME_HERO_MESSAGES[heroMessageIndex].description}
             </p>
