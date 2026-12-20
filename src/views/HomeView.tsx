@@ -39,11 +39,7 @@ import {
   Check,
 } from 'lucide-react';
 
-export function HomeView() {
-  const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
-  const [heroMessageIndex, setHeroMessageIndex] = useState(0);
-
-  const heroMessages = [
+const HOME_HERO_MESSAGES = [
     { title: 'Free Online Tools & Calculators', description: 'Solve everyday tasks with practical calculators, converters and browser-based utilities — fast, simple and free.' },
     { title: 'Professional Website Development', description: 'Turn your ideas into responsive, polished websites and web applications built around your business goals.' },
     { title: 'Custom SaaS Product Development', description: 'Build useful digital products with thoughtful user experiences, reliable functionality and room to grow.' },
@@ -51,9 +47,13 @@ export function HomeView() {
     { title: 'SEO & Website Optimization', description: 'Improve website health, technical SEO and performance with practical, data-informed solutions.' },
   ];
 
+export function HomeView() {
+  const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
+  const [heroMessageIndex, setHeroMessageIndex] = useState(0);
+
   useEffect(() => {
     const interval = window.setInterval(() => {
-      setHeroMessageIndex((current) => (current + 1) % heroMessages.length);
+      setHeroMessageIndex((current) => (current + 1) % HOME_HERO_MESSAGES.length);
     }, 3200);
     return () => window.clearInterval(interval);
   }, []);
@@ -214,14 +214,14 @@ export function HomeView() {
                 key={heroMessageIndex}
                 className="inline-block bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent animate-in fade-in slide-in-from-bottom-2 duration-500"
               >
-                {heroMessages[heroMessageIndex].title}
+                {HOME_HERO_MESSAGES[heroMessageIndex].title}
               </span>
             </h1>
             <p
               key={`hero-description-${heroMessageIndex}`}
               className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed animate-in fade-in duration-500"
             >
-              {heroMessages[heroMessageIndex].description}
+              {HOME_HERO_MESSAGES[heroMessageIndex].description}
             </p>
           </div>
 
