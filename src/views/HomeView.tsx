@@ -239,10 +239,9 @@ export function HomeView() {
           {/* Rotating hero message: Products and Services */}
           <div className="min-h-[112px] sm:min-h-[126px] flex flex-col justify-center" aria-live="polite" aria-atomic="true">
             <h1 className="font-heading font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] text-[#1E1035] tracking-tight leading-[1.18] max-w-4xl mx-auto">
-              Discover, Build &amp; Grow with{' '}
+              <span className="block">Discover, Build &amp; Grow with</span>
               <span
-                key={heroMessageIndex}
-                className="inline-block bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent"
+                className="mt-1 block min-h-[1.2em] bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent"
               >
                 {typedHeroTitle}<span aria-hidden="true" className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.08em] animate-pulse bg-[#7C3AED]" />
               </span>
