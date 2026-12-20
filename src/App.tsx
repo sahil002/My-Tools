@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { RouterProvider, useRouter, Link } from './context/RouterContext';
 import { ModuleRoute } from '../tools/platform/ModuleRoute';
 import { ThemeProvider } from './context/ThemeContext';
@@ -261,6 +262,69 @@ function AppContent() {
   };
 
   const isAdminView = segments[0] === 'admin';
+
+  // Reveal public page sections as they enter the viewport. This is intentionally
+  // global so new and existing public pages get the same motion without per-page work.
+  useEffect(() => {
+    if (isAdminView || isEmbedMode) return;
+
+    const main = document.getElementById('main-content');
+    if (!main || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const sections = Array.from(
+      main.querySelectorAll<HTMLElement>('section, [data-scroll-reveal]'),
+    );
+    if (!sections.length) return;
+
+    main.classList.add('prb-reveal-enabled');
+    sections.forEach((section) => section.classList.add('prb-section-reveal'));
+
+    if (!('IntersectionObserver' in window)) {
+      sections.forEach((section) => section.classList.add('is-visible'));
+      return () => main.classList.remove('prb-reveal-enabled');
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        });
+      },
+      {
+        threshold: 0.08,
+        rootMargin: '0px 0px -36px 0px',
+      },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+
+    // Also pick up sections rendered later by async page content.
+    const mutationObserver = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof HTMLElement)) return;
+          const addedSections = [
+            ...(node.matches('section, [data-scroll-reveal]') ? [node] : []),
+            ...Array.from(node.querySelectorAll<HTMLElement>('section, [data-scroll-reveal]')),
+          ];
+          addedSections.forEach((section) => {
+            if (section.classList.contains('prb-section-reveal')) return;
+            section.classList.add('prb-section-reveal');
+            observer.observe(section);
+          });
+        });
+      });
+    });
+    mutationObserver.observe(main, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      mutationObserver.disconnect();
+      main.classList.remove('prb-reveal-enabled');
+    };
+  }, [currentPath, isAdminView, isEmbedMode]);
 
   if (isAdminView) {
     return (
