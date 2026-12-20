@@ -41,6 +41,22 @@ import {
 
 export function HomeView() {
   const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
+  const [heroMessageIndex, setHeroMessageIndex] = useState(0);
+
+  const heroMessages = [
+    { title: 'Free Online Tools & Calculators', description: 'Solve everyday tasks with practical calculators, converters and browser-based utilities — fast, simple and free.' },
+    { title: 'Professional Website Development', description: 'Turn your ideas into responsive, polished websites and web applications built around your business goals.' },
+    { title: 'Custom SaaS Product Development', description: 'Build useful digital products with thoughtful user experiences, reliable functionality and room to grow.' },
+    { title: 'UGC Creatives & Meta Ads', description: 'Create engaging ad creatives and smarter campaigns that help your brand reach the right audience.' },
+    { title: 'SEO & Website Optimization', description: 'Improve website health, technical SEO and performance with practical, data-informed solutions.' },
+  ];
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setHeroMessageIndex((current) => (current + 1) % heroMessages.length);
+    }, 3200);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -190,18 +206,24 @@ export function HomeView() {
             <span>{tools.length} Tools &amp; Utilities · Fast Browser-Based Access</span>
           </div>
 
-          {/* H1 Heading with Clean Proportions */}
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] text-[#1E1035] tracking-tight leading-[1.18] max-w-3xl mx-auto">
-            Turn Everyday Problems Into{' '}
-            <span className="bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent">
-              Instant Solutions
-            </span>
-          </h1>
-
-          {/* Subtext */}
-          <p className="font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed">
-            Find calculators, converters, text utilities, developer tools, and practical guides in one place. No sign-up required.
-          </p>
+          {/* Rotating hero message: Products and Services */}
+          <div className="min-h-[112px] sm:min-h-[126px] flex flex-col justify-center" aria-live="polite" aria-atomic="true">
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] text-[#1E1035] tracking-tight leading-[1.18] max-w-4xl mx-auto">
+              Discover, Build &amp; Grow with{' '}
+              <span
+                key={heroMessageIndex}
+                className="inline-block bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent animate-in fade-in slide-in-from-bottom-2 duration-500"
+              >
+                {heroMessages[heroMessageIndex].title}
+              </span>
+            </h1>
+            <p
+              key={`hero-description-${heroMessageIndex}`}
+              className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed animate-in fade-in duration-500"
+            >
+              {heroMessages[heroMessageIndex].description}
+            </p>
+          </div>
 
           {/* Hero Search Bar */}
           <div className="max-w-xl mx-auto pt-2">
