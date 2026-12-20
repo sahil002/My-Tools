@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, Code2, Megaphone, MonitorSmartphone, Search, Video, Workflow, Layers3, Send, Check, Sparkles, AlertCircle } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, Code2, Megaphone, MonitorSmartphone, Search, Video, Workflow, Layers3, Send, Check, Sparkles, AlertCircle, Target, MessageSquare, ShieldCheck, Rocket, Palette, TrendingUp } from 'lucide-react';
 import { Link, useRouter } from '../context/RouterContext';
 import { SEOHelmet } from '../components/SEOHelmet';
 import { Breadcrumbs } from '../components/Breadcrumbs';
