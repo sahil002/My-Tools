@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SearchBar } from '../components/SearchBar';
 import { ToolCard } from '../components/ToolCard';
 import { CategoryCard } from '../components/CategoryCard';
@@ -51,6 +51,7 @@ export function HomeView() {
   const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
   const [heroMessageIndex, setHeroMessageIndex] = useState(0);
   const [typedHeroTitle, setTypedHeroTitle] = useState('');
+  const heroDescriptionRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     let timeoutId: number;
@@ -86,6 +87,19 @@ export function HomeView() {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
+  }, [heroMessageIndex]);
+
+  useEffect(() => {
+    const description = heroDescriptionRef.current;
+    if (!description || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    description.animate(
+      [
+        { opacity: 0, transform: 'translateY(12px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 750, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' },
+    );
   }, [heroMessageIndex]);
 
   useEffect(() => {
@@ -217,8 +231,7 @@ export function HomeView() {
     <div className="w-full">
       <SEOHelmet
         title="Free Online Tools & Calculators"
-        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."
-        canonicalPath="/"
+        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."        canonicalPath="/"
         breadcrumbs={[{ label: 'Home', path: '/' }]}
         schema={homeSchemas}
       />
@@ -247,8 +260,8 @@ export function HomeView() {
               </span>
             </h1>
             <p
-              key={`hero-description-${heroMessageIndex}`}
-              className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-2 duration-700 ease-out"
+              ref={heroDescriptionRef}
+              className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed"
             >
               {HOME_HERO_MESSAGES[heroMessageIndex].description}
             </p>
@@ -437,8 +450,7 @@ export function HomeView() {
                   'Page-by-page issue discovery',
                   'Mobile PageSpeed insights',
                   'Prioritized recommendations',
-                  'Downloadable PDF report',
-                  'Up to 10 pages per audit',
+                  'Downloadable PDF report',                  'Up to 10 pages per audit',
                 ].map((item) => (
                   <div key={item} className="flex items-start gap-2 text-xs leading-5 text-[#4F4863]">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {item}
@@ -657,8 +669,7 @@ export function HomeView() {
                 <h3 className="font-heading text-base font-bold text-[#1E1035]">Ultra Fast Execution</h3>
                 <p className="font-sans text-xs sm:text-[13px] text-[#6D6582] mt-1.5 leading-relaxed">
                   Every calculation executes immediately in your browser with zero network lag or waiting.
-                </p>
-              </div>
+                </p>              </div>
             </div>
 
             <div className="flex flex-col justify-between p-5 rounded-2xl bg-[#FFFFFF] border border-[#EDE9FE] shadow-2xs hover:border-[#DDD6FE] hover:shadow-xs transition-all">
