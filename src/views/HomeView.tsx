@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SearchBar } from '../components/SearchBar';
 import { ToolCard } from '../components/ToolCard';
 import { CategoryCard } from '../components/CategoryCard';
@@ -39,8 +39,68 @@ import {
   Check,
 } from 'lucide-react';
 
+const HOME_HERO_MESSAGES = [
+    { title: 'Free Online Tools & Calculators', description: 'Solve everyday tasks with practical calculators, converters and browser-based utilities — fast, simple and free.' },
+    { title: 'Professional Website Development', description: 'Turn your ideas into responsive, polished websites and web applications built around your business goals.' },
+    { title: 'Custom SaaS Product Development', description: 'Build useful digital products with thoughtful user experiences, reliable functionality and room to grow.' },
+    { title: 'UGC Creatives & Meta Ads', description: 'Create engaging ad creatives and smarter campaigns that help your brand reach the right audience.' },
+    { title: 'SEO & Website Optimization', description: 'Improve website health, technical SEO and performance with practical, data-informed solutions.' },
+  ];
+
 export function HomeView() {
   const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
+  const [heroMessageIndex, setHeroMessageIndex] = useState(0);
+  const [typedHeroTitle, setTypedHeroTitle] = useState('');
+  const heroDescriptionRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    let timeoutId: number;
+    let cancelled = false;
+    const fullText = HOME_HERO_MESSAGES[heroMessageIndex].title;
+    let position = 0;
+
+    setTypedHeroTitle('');
+    const typeNext = () => {
+      if (cancelled) return;
+      if (position < fullText.length) {
+        position += 1;
+        setTypedHeroTitle(fullText.slice(0, position));
+        timeoutId = window.setTimeout(typeNext, 48);
+        return;
+      }
+
+      timeoutId = window.setTimeout(eraseNext, 1850);
+    };
+    const eraseNext = () => {
+      if (cancelled) return;
+      if (position > 0) {
+        position -= 1;
+        setTypedHeroTitle(fullText.slice(0, position));
+        timeoutId = window.setTimeout(eraseNext, 24);
+        return;
+      }
+      setHeroMessageIndex((current) => (current + 1) % HOME_HERO_MESSAGES.length);
+    };
+
+    timeoutId = window.setTimeout(typeNext, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [heroMessageIndex]);
+
+  useEffect(() => {
+    const description = heroDescriptionRef.current;
+    if (!description || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    description.animate(
+      [
+        { opacity: 0, transform: 'translateY(12px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 750, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' },
+    );
+  }, [heroMessageIndex]);
 
   useEffect(() => {
     let active = true;
@@ -130,10 +190,10 @@ export function HomeView() {
     {
       '@type': 'Organization',
       '@id': `${siteBaseUrl}/#organization`,
-      name: 'Online Tools',
+      name: 'PRBSolver',
       url: siteBaseUrl,
       logo: `${siteBaseUrl}/favicon.svg`,
-      description: 'Free, fast, and privacy-preserving web calculators, converters, text utilities, and developer tools.',
+      description: 'PRBSolver provides free online tools and calculators alongside professional digital development and marketing services.',
       sameAs: [],
     },
     {
@@ -141,7 +201,7 @@ export function HomeView() {
       '@id': `${siteBaseUrl}/#website`,
       name: 'Online Tools',
       url: siteBaseUrl,
-      description: 'Use practical calculators, converters, text tools, and other online utilities to get everyday tasks done quickly.',
+      description: 'Explore practical online tools and calculators or work with PRBSolver on websites, SaaS products and digital services.',
       publisher: {
         '@id': `${siteBaseUrl}/#organization`,
       },
@@ -171,8 +231,7 @@ export function HomeView() {
     <div className="w-full">
       <SEOHelmet
         title="Free Online Tools & Calculators"
-        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."
-        canonicalPath="/"
+        description="Use free online calculators, converters, text tools and practical utilities for everyday tasks. Fast, simple and privacy-friendly."        canonicalPath="/"
         breadcrumbs={[{ label: 'Home', path: '/' }]}
         schema={homeSchemas}
       />
@@ -190,18 +249,23 @@ export function HomeView() {
             <span>{tools.length} Tools &amp; Utilities · Fast Browser-Based Access</span>
           </div>
 
-          {/* H1 Heading with Clean Proportions */}
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] text-[#1E1035] tracking-tight leading-[1.18] max-w-3xl mx-auto">
-            Turn Everyday Problems Into{' '}
-            <span className="bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent">
-              Instant Solutions
-            </span>
-          </h1>
-
-          {/* Subtext */}
-          <p className="font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed">
-            Find calculators, converters, text utilities, developer tools, and practical guides in one place. No sign-up required.
-          </p>
+          {/* Rotating hero message: Products and Services */}
+          <div className="min-h-[112px] sm:min-h-[126px] flex flex-col justify-center" aria-live="polite" aria-atomic="true">
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] text-[#1E1035] tracking-tight leading-[1.18] max-w-4xl mx-auto">
+              <span className="block">Discover, Build &amp; Grow with</span>
+              <span
+                className="mt-1 block min-h-[1.2em] bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent"
+              >
+                {typedHeroTitle}<span aria-hidden="true" className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.08em] animate-pulse bg-[#7C3AED]" />
+              </span>
+            </h1>
+            <p
+              ref={heroDescriptionRef}
+              className="mt-3 font-sans text-xs sm:text-sm md:text-base text-[#6D6582] max-w-2xl mx-auto leading-relaxed"
+            >
+              {HOME_HERO_MESSAGES[heroMessageIndex].description}
+            </p>
+          </div>
 
           {/* Hero Search Bar */}
           <div className="max-w-xl mx-auto pt-2">
@@ -386,8 +450,7 @@ export function HomeView() {
                   'Page-by-page issue discovery',
                   'Mobile PageSpeed insights',
                   'Prioritized recommendations',
-                  'Downloadable PDF report',
-                  'Up to 10 pages per audit',
+                  'Downloadable PDF report',                  'Up to 10 pages per audit',
                 ].map((item) => (
                   <div key={item} className="flex items-start gap-2 text-xs leading-5 text-[#4F4863]">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> {item}
@@ -435,7 +498,22 @@ export function HomeView() {
           </div>
         </section>
 
-        {/* 5. TOOL CATEGORIES SECTION */}
+        {/* 5. DIGITAL SERVICES */}
+        <section id="digital-services-section" aria-labelledby="digital-services-heading" className="rounded-3xl border border-[#DDD6FE] bg-white p-6 sm:p-8 lg:p-10">
+          <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#7C3AED]"><Layers className="h-3.5 w-3.5"/> Beyond ready-made products</span>
+              <h2 id="digital-services-heading" className="mt-3 text-2xl sm:text-3xl font-heading font-extrabold tracking-tight text-[#1E1035]">Need a digital solution built for your business?</h2>
+              <p className="mt-2 text-sm leading-6 text-[#6D6582]">Alongside our free tools and SaaS products, PRBSolver helps businesses build websites, software products and marketing experiences.</p>
+            </div>
+            <Link href="/services" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3 text-sm font-bold text-white hover:bg-[#6D28D9]">Explore our services <ArrowRight className="h-4 w-4"/></Link>
+          </div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[{title:'Website Development',text:'Business websites and landing pages.',icon:Wrench,path:'/services/website-development'},{title:'SaaS Development',text:'Custom platforms and web applications.',icon:Layers,path:'/services/saas-development'},{title:'UGC & Meta Ads',text:'Creative production and paid social campaigns.',icon:TrendingUp,path:'/services/ugc-ad-creatives'},{title:'SEO Optimization',text:'Technical audits and website improvements.',icon:Shield,path:'/services/seo-optimization'}].map(item=>{const Icon=item.icon;return <Link key={item.title} href={item.path} className="group rounded-2xl border border-[#EDE9FE] bg-[#FAF9FE] p-4 transition-colors hover:border-[#C4B5FD]"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#DDD6FE] text-[#7C3AED]"><Icon className="h-4 w-4"/></div><h3 className="mt-3 text-sm font-bold text-[#1E1035]">{item.title}</h3><p className="mt-1 text-xs leading-5 text-[#6D6582]">{item.text}</p></Link>})}
+          </div>
+        </section>
+
+        {/* 6. TOOL CATEGORIES SECTION */}
         <section
           id="categories-section"
           aria-labelledby="categories-heading"
@@ -591,8 +669,7 @@ export function HomeView() {
                 <h3 className="font-heading text-base font-bold text-[#1E1035]">Ultra Fast Execution</h3>
                 <p className="font-sans text-xs sm:text-[13px] text-[#6D6582] mt-1.5 leading-relaxed">
                   Every calculation executes immediately in your browser with zero network lag or waiting.
-                </p>
-              </div>
+                </p>              </div>
             </div>
 
             <div className="flex flex-col justify-between p-5 rounded-2xl bg-[#FFFFFF] border border-[#EDE9FE] shadow-2xs hover:border-[#DDD6FE] hover:shadow-xs transition-all">

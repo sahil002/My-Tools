@@ -66,7 +66,11 @@ const dynamicRoutes = [
 ];
 
 const routes = [
-  '/', '/tools', '/website-seo-auditor', '/category', '/categories', '/guides',
+  '/', '/tools', '/website-seo-auditor', '/services',
+  '/services/website-development', '/services/saas-development',
+  '/services/ugc-ad-creatives', '/services/meta-ads-management',
+  '/services/seo-optimization', '/services/automation-integrations',
+  '/category', '/categories', '/guides',
   '/guides/compound-interest-calculator-formula-and-examples',
   '/request-a-tool', '/about', '/contact', '/privacy-policy',
   '/terms', '/cookie-policy', '/sitemap',

@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { RouterProvider, useRouter, Link } from './context/RouterContext';
 import { ModuleRoute } from '../tools/platform/ModuleRoute';
 import { ThemeProvider } from './context/ThemeContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
+import { ServicesView } from './views/ServicesView';
 import { SeoAuditorLandingView } from './views/SeoAuditorLandingView';
 import { ToolsDirectoryView } from './views/ToolsDirectoryView';
 import { CategoriesDirectoryView } from './views/CategoriesDirectoryView';
@@ -133,6 +135,12 @@ function AppContent() {
 
     const firstSegment = segments[0];
 
+    // Public services directory and individual service landing pages.
+    if (firstSegment === 'services') {
+      if (segments.length === 1) return <ServicesView />;
+      if (segments.length === 2) return <ServicesView serviceSlug={segments[1]} />;
+    }
+
     // Public product landing page; the interactive audit workspace stays on its private app route.
     if (firstSegment === 'website-seo-auditor' && segments.length === 1) {
       return <SeoAuditorLandingView />;
@@ -254,6 +262,69 @@ function AppContent() {
   };
 
   const isAdminView = segments[0] === 'admin';
+
+  // Reveal public page sections as they enter the viewport. This is intentionally
+  // global so new and existing public pages get the same motion without per-page work.
+  useEffect(() => {
+    if (isAdminView || isEmbedMode) return;
+
+    const main = document.getElementById('main-content');
+    if (!main || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const sections = Array.from(
+      main.querySelectorAll<HTMLElement>('section, [data-scroll-reveal]'),
+    );
+    if (!sections.length) return;
+
+    main.classList.add('prb-reveal-enabled');
+    sections.forEach((section) => section.classList.add('prb-section-reveal'));
+
+    if (!('IntersectionObserver' in window)) {
+      sections.forEach((section) => section.classList.add('is-visible'));
+      return () => main.classList.remove('prb-reveal-enabled');
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          // Reveal while entering the viewport and hide again after leaving it,
+          // so the effect is visible on every scroll down/up pass.
+          entry.target.classList.toggle('is-visible', entry.isIntersecting);
+        });
+      },
+      {
+        threshold: 0.16,
+        rootMargin: '0px 0px -48px 0px',
+      },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+
+    // Also pick up sections rendered later by async page content.
+    const mutationObserver = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof HTMLElement)) return;
+          const addedSections = [
+            ...(node.matches('section, [data-scroll-reveal]') ? [node] : []),
+            ...Array.from(node.querySelectorAll<HTMLElement>('section, [data-scroll-reveal]')),
+          ];
+          addedSections.forEach((section) => {
+            if (section.classList.contains('prb-section-reveal')) return;
+            section.classList.add('prb-section-reveal');
+            observer.observe(section);
+          });
+        });
+      });
+    });
+    mutationObserver.observe(main, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      mutationObserver.disconnect();
+      main.classList.remove('prb-reveal-enabled');
+    };
+  }, [currentPath, isAdminView, isEmbedMode]);
 
   if (isAdminView) {
     return (
