@@ -287,14 +287,14 @@ function AppContent() {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
+          // Reveal while entering the viewport and hide again after leaving it,
+          // so the effect is visible on every scroll down/up pass.
+          entry.target.classList.toggle('is-visible', entry.isIntersecting);
         });
       },
       {
-        threshold: 0.08,
-        rootMargin: '0px 0px -36px 0px',
+        threshold: 0.16,
+        rootMargin: '0px 0px -48px 0px',
       },
     );
 
