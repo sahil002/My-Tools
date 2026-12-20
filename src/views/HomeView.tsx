@@ -50,13 +50,43 @@ const HOME_HERO_MESSAGES = [
 export function HomeView() {
   const [allGuides, setAllGuides] = useState(getPublicMergedGuidesSync);
   const [heroMessageIndex, setHeroMessageIndex] = useState(0);
+  const [typedHeroTitle, setTypedHeroTitle] = useState('');
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
+    let timeoutId: number;
+    let cancelled = false;
+    const fullText = HOME_HERO_MESSAGES[heroMessageIndex].title;
+    let position = 0;
+
+    setTypedHeroTitle('');
+    const typeNext = () => {
+      if (cancelled) return;
+      if (position < fullText.length) {
+        position += 1;
+        setTypedHeroTitle(fullText.slice(0, position));
+        timeoutId = window.setTimeout(typeNext, 48);
+        return;
+      }
+
+      timeoutId = window.setTimeout(eraseNext, 1850);
+    };
+    const eraseNext = () => {
+      if (cancelled) return;
+      if (position > 0) {
+        position -= 1;
+        setTypedHeroTitle(fullText.slice(0, position));
+        timeoutId = window.setTimeout(eraseNext, 24);
+        return;
+      }
       setHeroMessageIndex((current) => (current + 1) % HOME_HERO_MESSAGES.length);
-    }, 3200);
-    return () => window.clearInterval(interval);
-  }, []);
+    };
+
+    timeoutId = window.setTimeout(typeNext, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [heroMessageIndex]);
 
   useEffect(() => {
     let active = true;
@@ -212,9 +242,9 @@ export function HomeView() {
               Discover, Build &amp; Grow with{' '}
               <span
                 key={heroMessageIndex}
-                className="inline-block bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent animate-in fade-in slide-in-from-bottom-2 duration-500"
+                className="inline-block bg-gradient-to-r from-[#7C3AED] via-[#9333EA] to-[#6D28D9] bg-clip-text text-transparent"
               >
-                {HOME_HERO_MESSAGES[heroMessageIndex].title}
+                {typedHeroTitle}<span aria-hidden="true" className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.08em] animate-pulse bg-[#7C3AED]" />
               </span>
             </h1>
             <p
