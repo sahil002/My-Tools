@@ -65,12 +65,85 @@ function ServiceInquiry({ selectedService }: { selectedService: string }) {
   </section>;
 }
 
+function ServicesDirectoryLanding() {
+  const capabilities = [
+    { icon: MonitorSmartphone, n: '01', title: 'Website Development', text: 'Professional business websites, landing pages and online stores built for clarity, speed and mobile users.', slug: 'website-development', tags: ['Business websites', 'Landing pages', 'E-commerce'] },
+    { icon: Workflow, n: '02', title: 'SaaS Development', text: 'Custom SaaS platforms and web applications with useful workflows, dashboards and room to grow.', slug: 'saas-development', tags: ['SaaS MVPs', 'Web apps', 'Admin panels'] },
+    { icon: Video, n: '03', title: 'UGC Ad Creatives', text: 'Short-form creative concepts and video edits that give your product campaigns a clear message.', slug: 'ugc-ad-creatives', tags: ['Creative concepts', 'Short-form video', 'Ad variations'] },
+    { icon: Megaphone, n: '04', title: 'Meta Ads Management', text: 'Facebook and Instagram campaign planning, setup and optimization around defined objectives.', slug: 'meta-ads-management', tags: ['Campaign setup', 'Audience planning', 'Testing'] },
+    { icon: Search, n: '05', title: 'SEO & Website Optimization', text: 'Technical SEO reviews and practical improvements for a healthier, more discoverable website.', slug: 'seo-optimization', tags: ['Technical SEO', 'Indexability', 'Site health'] },
+    { icon: Layers3, n: '06', title: 'Automation & Integrations', text: 'Connect the tools you use and simplify repetitive workflows with focused automation.', slug: 'automation-integrations', tags: ['API integrations', 'Workflows', 'Notifications'] },
+  ];
+  const values = [
+    { icon: Target, title: 'Purpose before pixels', text: 'We begin with your goals, audience and real requirements—not a one-size-fits-all template.' },
+    { icon: MessageSquare, title: 'Clear communication', text: 'Know what is being delivered, what happens next and where your project stands.' },
+    { icon: ShieldCheck, title: 'Built to move forward', text: 'Practical foundations, thoughtful implementation and a useful project handover.' },
+  ];
+  return <>
+    <section className="relative isolate overflow-hidden rounded-[30px] border border-[#DDD6FE] bg-[#F5F3FF]">
+      <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full border border-[#DDD6FE] opacity-70"/>
+      <div className="pointer-events-none absolute right-24 -bottom-44 h-96 w-96 rounded-full border border-[#DDD6FE] opacity-50"/>
+      <div className="relative grid items-center gap-9 px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-[1.05fr_.95fr] lg:gap-10 lg:px-14 lg:py-16">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#DDD6FE] bg-white/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.15em] text-[#6D28D9]"><Sparkles className="h-3.5 w-3.5"/> PRBSolver Digital Services</span>
+          <h1 className="mt-6 max-w-2xl text-[2.45rem] font-heading font-extrabold leading-[1.08] tracking-[-.04em] text-[#1E1035] sm:text-5xl lg:text-[3.65rem]">Your next big idea deserves a <span className="text-[#7C3AED]">better digital execution.</span></h1>
+          <p className="mt-5 max-w-xl text-sm leading-7 text-[#625A78] sm:text-base">From your first website to a custom SaaS product or a smarter growth campaign, we bring strategy, design and development together to move your business forward.</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <a href="#service-inquiry" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-3.5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(124,58,237,0.18)] transition-all hover:-translate-y-0.5 hover:bg-[#6D28D9]">Let's discuss your project <ArrowUpRight className="h-4 w-4"/></a>
+            <a href="#our-services" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D8CEF8] bg-white px-5 py-3.5 text-sm font-bold text-[#35264F] transition-colors hover:border-[#A78BFA]">Explore services <ArrowRight className="h-4 w-4"/></a>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#625A78]"><span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-[#7C3AED]"/> Clear scope</span><span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-[#7C3AED]"/> Milestone-based work</span><span className="inline-flex items-center gap-1.5"><Check className="h-4 w-4 text-[#7C3AED]"/> Practical handover</span></div>
+        </div>
+        <div className="relative mx-auto w-full max-w-[520px]">
+          <div className="absolute -left-3 top-10 z-10 hidden rounded-xl border border-[#DDD6FE] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(30,16,53,0.08)] sm:block"><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#8B849F]">Our approach</p><p className="mt-0.5 text-xs font-bold text-[#1E1035]">Thoughtful by design</p></div>
+          <div className="overflow-hidden rounded-[24px] bg-[#21133A] p-5 text-white shadow-[0_24px_55px_rgba(30,16,53,0.18)] sm:p-7">
+            <div className="flex items-center justify-between border-b border-white/10 pb-5"><div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#C4B5FD]">The digital journey</p><p className="mt-1 text-lg font-bold tracking-tight">From idea to impact</p></div><div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[#C4B5FD]"><Rocket className="h-5 w-5"/></div></div>
+            <div className="mt-6 space-y-3">{process.map(step=><div key={step.n} className="flex gap-4 rounded-2xl border border-white/10 bg-white/[.055] p-3.5 transition-colors hover:bg-white/[.09]"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#A78BFA]/40 bg-[#382456] font-mono text-[10px] font-bold text-[#DDD6FE]">{step.n}</span><div><p className="text-sm font-bold text-white">{step.title}</p><p className="mt-1 text-[11px] leading-5 text-[#C5BDD4]">{step.text}</p></div><ArrowUpRight className="ml-auto mt-1 h-4 w-4 shrink-0 text-[#A78BFA]"/></div>)}</div>
+            <div className="mt-5 flex flex-wrap gap-2"><span className="rounded-full border border-white/10 bg-white/[.06] px-3 py-1.5 text-[10px] font-medium text-[#E5DDF5]">Web & SaaS</span><span className="rounded-full border border-white/10 bg-white/[.06] px-3 py-1.5 text-[10px] font-medium text-[#E5DDF5]">Creative & Ads</span><span className="rounded-full border border-white/10 bg-white/[.06] px-3 py-1.5 text-[10px] font-medium text-[#E5DDF5]">SEO & Automation</span></div>
+          </div>
+          <div className="absolute -bottom-4 -right-2 hidden items-center gap-2 rounded-xl border border-[#DDD6FE] bg-white px-4 py-3 shadow-[0_8px_24px_rgba(30,16,53,0.08)] sm:flex"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F3FF] text-[#7C3AED]"><CheckCircle2 className="h-4 w-4"/></span><div><p className="text-[10px] font-bold text-[#1E1035]">One connected team</p><p className="text-[9px] text-[#8B849F]">Strategy · Build · Growth</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section className="grid grid-cols-2 gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-4 sm:grid-cols-4 sm:p-5">{[{icon:Code2,label:'Digital development'},{icon:Palette,label:'Creative direction'},{icon:TrendingUp,label:'Growth marketing'},{icon:Workflow,label:'Connected workflows'}].map(item=>{const Icon=item.icon;return <div key={item.label} className="flex items-center gap-2.5 px-2 py-2 sm:justify-center"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Icon className="h-4 w-4"/></span><span className="text-xs font-semibold text-[#4F4863]">{item.label}</span></div>})}</section>
+
+    <section id="our-services" className="scroll-mt-24">
+      <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#7C3AED]">What we can do for you</p><h2 className="mt-2 max-w-2xl text-2xl font-extrabold tracking-tight text-[#1E1035] sm:text-3xl">Digital services for every stage of your business</h2></div><p className="max-w-md text-sm leading-6 text-[#6D6582]">Choose one focused service or bring multiple needs together under one project.</p></div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{capabilities.map(item=>{const Icon=item.icon;return <article key={item.slug} className="group flex min-h-[280px] flex-col overflow-hidden rounded-2xl border border-[#EDE9FE] bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#C4B5FD] hover:shadow-[0_16px_36px_rgba(30,16,53,0.07)] sm:p-6">
+        <div className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-[.16em] text-[#9D95B3]">{item.n} / SERVICE</span><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] transition-transform duration-300 group-hover:scale-110"><Icon className="h-5 w-5"/></span></div>
+        <h3 className="mt-5 text-lg font-bold leading-snug text-[#1E1035]">{item.title}</h3><p className="mt-2 flex-1 text-sm leading-6 text-[#6D6582]">{item.text}</p>
+        <div className="mt-4 flex flex-wrap gap-1.5">{item.tags.map(tag=><span key={tag} className="rounded-md bg-[#FAF9FE] px-2 py-1 text-[10px] font-medium text-[#6D6582]">{tag}</span>)}</div>
+        <Link href={'/services/' + item.slug} className="mt-5 inline-flex items-center gap-2 border-t border-[#F0ECFA] pt-4 text-sm font-bold text-[#7C3AED]">Explore service <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1"/></Link>
+      </article>})}</div>
+    </section>
+
+    <section className="overflow-hidden rounded-[26px] border border-[#DDD6FE] bg-white"><div className="grid lg:grid-cols-[.85fr_1.15fr]">
+      <div className="bg-[#F5F3FF] p-6 sm:p-9"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#7C3AED]">Why PRBSolver</p><h2 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#1E1035] sm:text-3xl">Good work starts with understanding what matters.</h2><p className="mt-4 text-sm leading-6 text-[#6D6582]">You do not need a complicated process. You need the right solution, a team that communicates and work that supports your next step.</p><a href="#service-inquiry" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#7C3AED]">Talk through your idea <ArrowUpRight className="h-4 w-4"/></a></div>
+      <div className="grid gap-0 sm:grid-cols-3">{values.map(item=>{const Icon=item.icon;return <div key={item.title} className="border-t border-[#EDE9FE] p-6 sm:border-l sm:border-t-0 sm:p-7"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Icon className="h-5 w-5"/></span><h3 className="mt-5 text-base font-bold text-[#1E1035]">{item.title}</h3><p className="mt-2 text-xs leading-6 text-[#6D6582]">{item.text}</p></div>})}</div>
+    </div></section>
+
+    <section><div className="mb-7 max-w-2xl"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#7C3AED]">A clear process</p><h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#1E1035] sm:text-3xl">A straightforward path from brief to launch</h2><p className="mt-3 text-sm leading-6 text-[#6D6582]">Every project is different, but the way we work stays transparent and collaborative.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{process.map((step,index)=><div key={step.n} className="rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:p-6"><div className="flex items-center justify-between"><span className="font-mono text-xs font-bold text-[#7C3AED]">{step.n}</span>{index<3&&<ArrowRight className="hidden h-4 w-4 text-[#C4B5FD] lg:block"/>}</div><h3 className="mt-5 font-bold text-[#1E1035]">{step.title}</h3><p className="mt-2 text-xs leading-6 text-[#6D6582]">{step.text}</p></div>)}</div>
+    </section>
+
+    <section className="rounded-[26px] bg-[#21133A] px-6 py-8 text-white sm:px-9 sm:py-10"><div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"><div className="max-w-2xl"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#C4B5FD]">Have a project in mind?</p><h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Let's turn your next idea into something real.</h2><p className="mt-2 text-sm leading-6 text-[#D2C9E2]">Tell us what you are planning. We will review your requirements and help define a sensible next step.</p></div><a href="#service-inquiry" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3.5 text-sm font-bold text-[#4C1D95] transition-colors hover:bg-[#F5F3FF]">Start a conversation <ArrowUpRight className="h-4 w-4"/></a></div></section>
+    <ServiceInquiry selectedService=""/>
+    <section className="flex flex-col gap-3 rounded-2xl border border-[#EDE9FE] bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"><div><p className="text-sm font-bold text-[#1E1035]">Looking for ready-to-use digital products?</p><p className="mt-1 text-xs leading-5 text-[#6D6582]">Explore PRBSolver's free calculators, online tools and growing SaaS products.</p></div><Link href="/tools" className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-[#7C3AED]">Browse products <ArrowRight className="h-4 w-4"/></Link></section>
+  </>;
+}
+
 export function ServicesView({ serviceSlug }: { serviceSlug?: string }) {
   const { currentPath } = useRouter();
   const [activeServiceIndex, setActiveServiceIndex] = useState(0);
   const activeService = services[activeServiceIndex] ?? services[0];
   const selected = services.find(s => s.slug === serviceSlug);
   if (serviceSlug && !selected) return <div className="mx-auto max-w-3xl py-20 text-center"><h1 className="text-2xl font-bold text-[#1E1035]">Service not found</h1><Link href="/services" className="mt-4 inline-flex text-[#7C3AED]">Explore services <ArrowRight className="ml-2 h-4 w-4"/></Link></div>;
+  if (!selected) return <div className="mx-auto max-w-7xl space-y-10 py-1 sm:space-y-14">
+    <SEOHelmet title="Digital Services & Development Agency | PRBSolver" description="Web development, SaaS products, UGC ad creatives, Meta Ads, SEO optimization and workflow automation for growing businesses." canonicalPath={currentPath} breadcrumbs={[{label:'Home',path:'/'},{label:'Services',path:'/services'}]}/>
+    <Breadcrumbs items={[{label:'Services',path:'/services'}]}/>
+    <ServicesDirectoryLanding/>
+  </div>;
   const isDetail = Boolean(selected);
   const title = selected ? `${selected.title} Services` : 'Digital Services for Your Next Move';
   const description = selected ? selected.description : 'From business websites and SaaS products to creative campaigns and technical SEO, get practical digital support from one team.';
